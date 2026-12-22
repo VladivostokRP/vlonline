@@ -1,5 +1,5 @@
 (function () {
-    const moveKeys = {
+    const keys = {
         up: false,
         down: false,
         left: false,
@@ -8,15 +8,15 @@
         sprint: false
     };
 
-    const isTypingText = () => {
+    const isInputFocused = () => {
         const el = document.activeElement;
         if (!el) return false;
         const tag = el.tagName.toLowerCase();
         return (tag === 'input' || tag === 'textarea');
     };
 
-    const isAnyOverlayOpen = () => {
-        if (isTypingText()) return true;
+    const isModalBlocking = () => {
+        if (isInputFocused()) return true;
         if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || RadialMenu.activeModal)) return true;
         if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
         if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
@@ -25,21 +25,19 @@
         return false;
     };
 
-    const isCollision = (nx, ny, currentZ) => {
+    const checkCollision = (nx, ny, z) => {
         if (nx < 45 || nx > 1320 || ny < 295 || ny > 745) return true;
 
         const fdx = nx - 683;
         const fdy = (ny - 488) * 1.55;
-        if (Math.hypot(fdx, fdy) < 92 && currentZ < 24) {
-            return true;
-        }
+        if (Math.hypot(fdx, fdy) < 92 && z < 24) return true;
 
         if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles)) {
             for (let i = 0; i < VehicleManager.vehicles.length; i++) {
                 const v = VehicleManager.vehicles[i];
                 const halfW = (v.width || 135) * 0.42;
                 const halfH = (v.height || 54) * 0.34;
-                if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && currentZ < 28) {
+                if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && z < 28) {
                     return true;
                 }
             }
@@ -48,20 +46,21 @@
     };
 
     window.addEventListener('keydown', (e) => {
-        if (isAnyOverlayOpen()) return;
+        if (isModalBlocking()) return;
 
         const code = e.code;
         const k = (e.key || '').toLowerCase();
+        let handled = false;
 
-        if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') moveKeys.up = true;
-        if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') moveKeys.down = true;
-        if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') moveKeys.left = true;
-        if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') moveKeys.right = true;
-        if (e.key === 'Shift') moveKeys.crouch = true;
-        if (e.key === 'Control') moveKeys.sprint = true;
+        if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') { keys.up = true; handled = true; }
+        if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') { keys.down = true; handled = true; }
+        if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') { keys.left = true; handled = true; }
+        if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') { keys.right = true; handled = true; }
+        if (e.key === 'Shift') { keys.crouch = true; handled = true; }
+        if (e.key === 'Control') { keys.sprint = true; handled = true; }
 
         if (code === 'Space' && typeof PlayerManager !== 'undefined') {
-            e.preventDefault();
+            handled = true;
             const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
                 ? HudManager.playerState.stamina
                 : 100;
@@ -72,31 +71,37 @@
                 }
             }
         }
+
+        if (handled) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
     }, true);
 
     window.addEventListener('keyup', (e) => {
         const code = e.code;
         const k = (e.key || '').toLowerCase();
 
-        if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') moveKeys.up = false;
-        if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') moveKeys.down = false;
-        if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') moveKeys.left = false;
-        if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') moveKeys.right = false;
-        if (e.key === 'Shift') moveKeys.crouch = false;
-        if (e.key === 'Control') moveKeys.sprint = false;
+        if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') keys.up = false;
+        if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') keys.down = false;
+        if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') keys.left = false;
+        if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') keys.right = false;
+        if (e.key === 'Shift') keys.crouch = false;
+        if (e.key === 'Control') keys.sprint = false;
     }, true);
 
     window.addEventListener('blur', () => {
-        moveKeys.up = false;
-        moveKeys.down = false;
-        moveKeys.left = false;
-        moveKeys.right = false;
-        moveKeys.crouch = false;
-        moveKeys.sprint = false;
+        keys.up = false;
+        keys.down = false;
+        keys.left = false;
+        keys.right = false;
+        keys.crouch = false;
+        keys.sprint = false;
     });
 
     window.addEventListener('mousedown', (e) => {
-        if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !isAnyOverlayOpen()) {
+        if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !isModalBlocking()) {
+            e.preventDefault();
             e.stopImmediatePropagation();
             if (typeof PlayerManager !== 'undefined' && PlayerManager.triggerPunch) {
                 PlayerManager.triggerPunch();
@@ -104,109 +109,9 @@
         }
     }, true);
 
-    let lastStepTime = performance.now();
-    const stepLoop = (now) => {
-        const dt = Math.min(0.05, (now - lastStepTime) / 1000);
-        lastStepTime = now;
-
-        if (typeof PlayerManager !== 'undefined') {
-            if (PlayerManager.punchTimer > 0) {
-                PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
-            }
-
-            if (isAnyOverlayOpen()) {
-                moveKeys.up = false;
-                moveKeys.down = false;
-                moveKeys.left = false;
-                moveKeys.right = false;
-                moveKeys.crouch = false;
-                moveKeys.sprint = false;
-            }
-
-            let vx = 0;
-            let vy = 0;
-            if (moveKeys.up) vy -= 1;
-            if (moveKeys.down) vy += 1;
-            if (moveKeys.left) vx -= 1;
-            if (moveKeys.right) vx += 1;
-
-            const moving = (vx !== 0 || vy !== 0);
-            if (moving) {
-                const len = Math.hypot(vx, vy);
-                vx /= len;
-                vy /= len;
-
-                if (vy < -0.35 && vx < -0.35) PlayerManager.dir = 'up_left';
-                else if (vy < -0.35 && vx > 0.35) PlayerManager.dir = 'up_right';
-                else if (vy > 0.35 && vx < -0.35) PlayerManager.dir = 'down_left';
-                else if (vy > 0.35 && vx > 0.35) PlayerManager.dir = 'down_right';
-                else if (vy < -0.5) PlayerManager.dir = 'up';
-                else if (vy > 0.5) PlayerManager.dir = 'down';
-                else if (vx < -0.5) PlayerManager.dir = 'left';
-                else if (vx > 0.5) PlayerManager.dir = 'right';
-            }
-
-            PlayerManager.isCrouch = moveKeys.crouch && PlayerManager.z <= 0.5;
-            const curStamina = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
-                ? HudManager.playerState.stamina
-                : 100;
-            const curHunger = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.hunger === 'number')
-                ? HudManager.playerState.hunger
-                : 100;
-
-            PlayerManager.isRunning = moving && moveKeys.sprint && !PlayerManager.isCrouch && curStamina > 2;
-
-            let moveSpeed = 155;
-            if (PlayerManager.isCrouch) moveSpeed = 75;
-            else if (PlayerManager.isRunning) moveSpeed = 265;
-
-            if (moving) {
-                const stepX = vx * moveSpeed * dt;
-                const stepY = vy * moveSpeed * 0.78 * dt;
-
-                if (!isCollision(PlayerManager.x + stepX, PlayerManager.y, PlayerManager.z)) {
-                    PlayerManager.x += stepX;
-                }
-                if (!isCollision(PlayerManager.x, PlayerManager.y + stepY, PlayerManager.z)) {
-                    PlayerManager.y += stepY;
-                }
-
-                PlayerManager.speedNorm = Math.min(1, PlayerManager.speedNorm + dt * 7);
-                const animRate = PlayerManager.isRunning ? 13.5 : (PlayerManager.isCrouch ? 6.2 : 8.8);
-                PlayerManager.phase += dt * animRate;
-            } else {
-                PlayerManager.speedNorm = Math.max(0, PlayerManager.speedNorm - dt * 8);
-                PlayerManager.phase += dt * 2.2;
-            }
-
-            if (PlayerManager.z > 0 || PlayerManager.vz !== 0) {
-                PlayerManager.z += PlayerManager.vz;
-                PlayerManager.vz -= 24 * dt;
-                if (PlayerManager.z <= 0) {
-                    PlayerManager.z = 0;
-                    PlayerManager.vz = 0;
-                }
-            }
-
-            if (typeof HudManager !== 'undefined' && HudManager.setStamina && HudManager.setHunger) {
-                if (PlayerManager.isRunning) {
-                    HudManager.setStamina(curStamina - 14 * dt);
-                    HudManager.setHunger(curHunger - 2.4 * dt);
-                } else {
-                    const regenRate = moving ? 6.5 : 13.5;
-                    HudManager.setStamina(curStamina + regenRate * dt);
-                    HudManager.setHunger(curHunger - 0.25 * dt);
-                }
-            }
-        }
-
-        requestAnimationFrame(stepLoop);
-    };
-    requestAnimationFrame(stepLoop);
-
-    const bootPlayerFix = () => {
-        if (typeof PlayerManager === 'undefined' || typeof Renderer === 'undefined' || typeof HudManager === 'undefined') {
-            setTimeout(bootPlayerFix, 20);
+    const hookGameDirectly = () => {
+        if (typeof Game === 'undefined' || typeof PlayerManager === 'undefined' || typeof HudManager === 'undefined') {
+            setTimeout(hookGameDirectly, 20);
             return;
         }
 
@@ -222,6 +127,8 @@
 
         PlayerManager.x = 683;
         PlayerManager.y = 635;
+        PlayerManager.z = 0;
+        PlayerManager.vz = 0;
 
         if (typeof BotManager !== 'undefined') {
             BotManager.render = function () {};
@@ -423,108 +330,202 @@
             VehicleManager.render = function () {};
         }
 
-        const hudMethodName = typeof HudManager.draw === 'function' ? 'draw' : 'render';
-        const origHudDraw = HudManager[hudMethodName].bind(HudManager);
+        const origGameUpdate = Game.update.bind(Game);
+        Game.update = function (deltaTime) {
+            origGameUpdate(deltaTime);
 
-        HudManager[hudMethodName] = function (ctx) {
-            if (ctx) {
-                const drawQueue = [];
-                drawQueue.push({
-                    y: PlayerManager.y,
-                    render: () => PlayerManager.drawPlayer(ctx)
-                });
+            const dt = Math.min(0.05, Math.max(0.001, (deltaTime || 16) / 1000));
 
-                if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
-                    for (let i = 0; i < BotManager.bots.length; i++) {
-                        const b = BotManager.bots[i];
-                        drawQueue.push({
-                            y: b.isDead ? (b.y - 10) : b.y,
-                            render: () => BotManager.drawSingleBot(ctx, b)
-                        });
-                    }
+            if (PlayerManager.punchTimer > 0) {
+                PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
+            }
+
+            if (isModalBlocking()) {
+                keys.up = false;
+                keys.down = false;
+                keys.left = false;
+                keys.right = false;
+                keys.crouch = false;
+                keys.sprint = false;
+            }
+
+            let vx = 0;
+            let vy = 0;
+            if (keys.up) vy -= 1;
+            if (keys.down) vy += 1;
+            if (keys.left) vx -= 1;
+            if (keys.right) vx += 1;
+
+            const moving = (vx !== 0 || vy !== 0);
+            if (moving) {
+                const len = Math.hypot(vx, vy);
+                vx /= len;
+                vy /= len;
+
+                if (vy < -0.35 && vx < -0.35) PlayerManager.dir = 'up_left';
+                else if (vy < -0.35 && vx > 0.35) PlayerManager.dir = 'up_right';
+                else if (vy > 0.35 && vx < -0.35) PlayerManager.dir = 'down_left';
+                else if (vy > 0.35 && vx > 0.35) PlayerManager.dir = 'down_right';
+                else if (vy < -0.5) PlayerManager.dir = 'up';
+                else if (vy > 0.5) PlayerManager.dir = 'down';
+                else if (vx < -0.5) PlayerManager.dir = 'left';
+                else if (vx > 0.5) PlayerManager.dir = 'right';
+            }
+
+            PlayerManager.isCrouch = keys.crouch && PlayerManager.z <= 0.5;
+            const curStamina = HudManager.playerState.stamina;
+            const curHunger = HudManager.playerState.hunger;
+            PlayerManager.isRunning = moving && keys.sprint && !PlayerManager.isCrouch && curStamina > 2;
+
+            let moveSpeed = 175;
+            if (PlayerManager.isCrouch) moveSpeed = 85;
+            else if (PlayerManager.isRunning) moveSpeed = 290;
+
+            if (moving) {
+                const stepX = vx * moveSpeed * dt;
+                const stepY = vy * moveSpeed * 0.78 * dt;
+
+                if (!checkCollision(PlayerManager.x + stepX, PlayerManager.y, PlayerManager.z)) {
+                    PlayerManager.x += stepX;
+                }
+                if (!checkCollision(PlayerManager.x, PlayerManager.y + stepY, PlayerManager.z)) {
+                    PlayerManager.y += stepY;
                 }
 
-                if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles) && VehicleManager.drawSingleVehicle) {
-                    for (let i = 0; i < VehicleManager.vehicles.length; i++) {
-                        const v = VehicleManager.vehicles[i];
-                        drawQueue.push({
-                            y: v.y,
-                            render: () => VehicleManager.drawSingleVehicle(ctx, v)
-                        });
-                    }
-                }
+                PlayerManager.speedNorm = Math.min(1, PlayerManager.speedNorm + dt * 7);
+                const animRate = PlayerManager.isRunning ? 13.5 : (PlayerManager.isCrouch ? 6.2 : 8.8);
+                PlayerManager.phase += dt * animRate;
+            } else {
+                PlayerManager.speedNorm = Math.max(0, PlayerManager.speedNorm - dt * 8);
+                PlayerManager.phase += dt * 2.2;
+            }
 
-                drawQueue.sort((a, b) => a.y - b.y);
-                for (let i = 0; i < drawQueue.length; i++) {
-                    drawQueue[i].render();
+            if (PlayerManager.z > 0 || PlayerManager.vz !== 0) {
+                PlayerManager.z += PlayerManager.vz;
+                PlayerManager.vz -= 24 * dt;
+                if (PlayerManager.z <= 0) {
+                    PlayerManager.z = 0;
+                    PlayerManager.vz = 0;
                 }
             }
 
-            origHudDraw(ctx);
+            if (PlayerManager.isRunning) {
+                HudManager.setStamina(curStamina - 14 * dt);
+                HudManager.setHunger(curHunger - 2.4 * dt);
+            } else {
+                const regenRate = moving ? 6.5 : 13.5;
+                HudManager.setStamina(curStamina + regenRate * dt);
+                HudManager.setHunger(curHunger - 0.25 * dt);
+            }
+        };
 
-            const radius = 21;
-            const colX = 1198;
-            const hungerY = 126;
-            const staminaY = 182;
+        const origGameRender = Game.render.bind(Game);
+        Game.render = function (deltaTime) {
+            origGameRender(deltaTime);
 
-            const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
-                ctx.save();
+            const canvasEl = document.getElementById('gameCanvas');
+            const c = (typeof Renderer !== 'undefined' && Renderer.ctx) || (canvasEl ? canvasEl.getContext('2d') : null);
+            if (!c) return;
 
-                ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-                ctx.fillText(String(pct), cx - radius - 8, cy + 1);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText(String(pct), cx - radius - 9, cy);
+            const drawQueue = [];
+            drawQueue.push({
+                y: PlayerManager.y,
+                render: () => PlayerManager.drawPlayer(c)
+            });
 
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(10, 12, 16, 0.86)';
-                ctx.fill();
-
-                ctx.lineWidth = 3.2;
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-                ctx.stroke();
-
-                if (pct > 0) {
-                    const startA = -Math.PI / 2;
-                    const endA = startA + (Math.PI * 2) * (pct / 100);
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, radius, startA, endA);
-                    ctx.strokeStyle = colorHex;
-                    ctx.lineWidth = 3.4;
-                    ctx.lineCap = 'round';
-                    ctx.stroke();
+            if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
+                for (let i = 0; i < BotManager.bots.length; i++) {
+                    const b = BotManager.bots[i];
+                    drawQueue.push({
+                        y: b.isDead ? (b.y - 10) : b.y,
+                        render: () => BotManager.drawSingleBot(c, b)
+                    });
                 }
+            }
 
-                ctx.fillStyle = '#ffffff';
-                if (kind === 'hunger') {
-                    ctx.beginPath();
-                    ctx.arc(cx, cy - 1, 7, Math.PI, 0);
-                    ctx.fill();
-                    ctx.fillRect(cx - 7.5, cy + 0.5, 15, 2.2);
-                    ctx.fillRect(cx - 6.5, cy + 4, 13, 2.5);
-                } else {
-                    ctx.beginPath();
-                    ctx.moveTo(cx + 1.5, cy - 8);
-                    ctx.lineTo(cx - 5, cy + 1);
-                    ctx.lineTo(cx - 0.5, cy + 1);
-                    ctx.lineTo(cx - 2, cy + 8.5);
-                    ctx.lineTo(cx + 5.5, cy - 1);
-                    ctx.lineTo(cx + 0.8, cy - 1);
-                    ctx.closePath();
-                    ctx.fill();
+            if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles) && VehicleManager.drawSingleVehicle) {
+                for (let i = 0; i < VehicleManager.vehicles.length; i++) {
+                    const v = VehicleManager.vehicles[i];
+                    drawQueue.push({
+                        y: v.y,
+                        render: () => VehicleManager.drawSingleVehicle(c, v)
+                    });
                 }
-                ctx.restore();
-            };
+            }
 
-            drawGaugeWithNum(colX, hungerY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
-            drawGaugeWithNum(colX, staminaY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
+            drawQueue.sort((a, b) => a.y - b.y);
+            for (let i = 0; i < drawQueue.length; i++) {
+                drawQueue[i].render();
+            }
+
+            if (typeof HudManager !== 'undefined') {
+                if (typeof HudManager.draw === 'function') HudManager.draw(c);
+                else if (typeof HudManager.render === 'function') HudManager.render(c);
+
+                const radius = 21;
+                const colX = 1198;
+                const hungerY = 126;
+                const staminaY = 182;
+
+                const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
+                    c.save();
+
+                    c.font = '700 15px "Segoe UI", Arial, sans-serif';
+                    c.textAlign = 'right';
+                    c.textBaseline = 'middle';
+                    c.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                    c.fillText(String(pct), cx - radius - 8, cy + 1);
+                    c.fillStyle = '#ffffff';
+                    c.fillText(String(pct), cx - radius - 9, cy);
+
+                    c.beginPath();
+                    c.arc(cx, cy, radius, 0, Math.PI * 2);
+                    c.fillStyle = 'rgba(10, 12, 16, 0.86)';
+                    c.fill();
+
+                    c.lineWidth = 3.2;
+                    c.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                    c.stroke();
+
+                    if (pct > 0) {
+                        const startA = -Math.PI / 2;
+                        const endA = startA + (Math.PI * 2) * (pct / 100);
+                        c.beginPath();
+                        c.arc(cx, cy, radius, startA, endA);
+                        c.strokeStyle = colorHex;
+                        c.lineWidth = 3.4;
+                        c.lineCap = 'round';
+                        c.stroke();
+                    }
+
+                    c.fillStyle = '#ffffff';
+                    if (kind === 'hunger') {
+                        c.beginPath();
+                        c.arc(cx, cy - 1, 7, Math.PI, 0);
+                        c.fill();
+                        c.fillRect(cx - 7.5, cy + 0.5, 15, 2.2);
+                        c.fillRect(cx - 6.5, cy + 4, 13, 2.5);
+                    } else {
+                        c.beginPath();
+                        c.moveTo(cx + 1.5, cy - 8);
+                        c.lineTo(cx - 5, cy + 1);
+                        c.lineTo(cx - 0.5, cy + 1);
+                        c.lineTo(cx - 2, cy + 8.5);
+                        c.lineTo(cx + 5.5, cy - 1);
+                        c.lineTo(cx + 0.8, cy - 1);
+                        c.closePath();
+                        c.fill();
+                    }
+                    c.restore();
+                };
+
+                drawGaugeWithNum(colX, hungerY, Math.round(HudManager.playerState.hunger), '#f59e0b', 'hunger');
+                drawGaugeWithNum(colX, staminaY, Math.round(HudManager.playerState.stamina), '#38bdf8', 'stamina');
+            }
         };
 
         PlayerManager._hookCommands();
     };
 
-    bootPlayerFix();
+    hookGameDirectly();
 })();
