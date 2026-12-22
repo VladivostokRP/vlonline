@@ -1129,7 +1129,58 @@ CharacterRenderer.drawHumanoid = function (ctx, opts) {
     const cloned = Object.assign({}, opts, { scale: (opts.scale || 1.48) * 1.45 });
     _origDrawHumanoidScale(ctx, cloned);
 };
-window.addEventListener('mousedown', () => {
-    window.focus();
-}, true);
+
+PlayerManager.drawPlayer = function (ctx) {
+    const eq = this.getActiveRenderEquipment();
+    const punchProgress = this.punchTimer > 0 ? (1 - this.punchTimer / 0.28) : 0;
+
+    CharacterRenderer.drawHumanoid(ctx, {
+        x: this.x,
+        y: this.y,
+        z: this.z,
+        dir: this.dir,
+        phase: this.phase,
+        speedNorm: this.speedNorm,
+        isCrouch: this.isCrouch,
+        isRunning: this.isRunning,
+        punchProgress: punchProgress,
+        punchSide: this.punchArmSide,
+        scale: 1.48,
+        equipment: eq,
+        skinColor: '#eab896',
+        skinShadow: '#c68d68',
+        hairColor: '#2c1e16',
+        hairHighlight: '#543b2a'
+    });
+
+    if (this.showNick && typeof HudManager !== 'undefined') {
+        const topY = this.y - this.z - (this.isCrouch ? 146 : 168);
+        ctx.save();
+        ctx.font = '700 13.5px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        const nick = HudManager.playerState.name + ' [1]';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+        ctx.fillText(nick, this.x + 1, topY + 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(nick, this.x, topY);
+        ctx.restore();
+    }
+};
+
+const _origPlayerUpdate = PlayerManager.update.bind(PlayerManager);
+PlayerManager.update = function (dt) {
+    const k = window.__VL_KEYS || {};
+    const blocked = this._isModalBlocking();
+    this.keys.up = !blocked && Boolean(k.KeyW || k.ArrowUp);
+    this.keys.down = !blocked && Boolean(k.KeyS || k.ArrowDown);
+    this.keys.left = !blocked && Boolean(k.KeyA || k.ArrowLeft);
+    this.keys.right = !blocked && Boolean(k.KeyD || k.ArrowRight);
+    this.keys.crouch = !blocked && Boolean(k.ShiftLeft || k.ShiftRight);
+    this.keys.sprint = !blocked && Boolean(k.ControlLeft || k.ControlRight);
+    if (!blocked && k.Space) {
+        this.jump();
+    }
+    _origPlayerUpdate(dt);
+};
+
 
