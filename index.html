@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vladivostok Online Beta v0.1</title>
+    <style>
+        /* Сброс стандартных отступов и настройка фона */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0a0a0a; /* Темный фон для областей за пределами канваса (будущий блюр) */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden; /* Запрет прокрутки страницы */
+        }
+
+        /* Настройка игрового холста */
+        canvas {
+            display: block;
+            width: 1366px;
+            height: 768px;
+            background-color: #000000;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8); /* Легкая тень для выделения границ игры */
+            image-rendering: pixelated; /* Четкость пикселей при масштабировании, если потребуется */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Основной игровой холст -->
+    <canvas id="gameCanvas" width="1366" height="768"></canvas>
+
+    <!-- Подключение скриптов в строгом порядке зависимостей -->
+    <script src="js/config.js"></script>
+    <script src="js/time.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/main.js"></script>
+
+</body>
+</html>
