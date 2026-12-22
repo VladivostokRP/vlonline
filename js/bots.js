@@ -49,10 +49,10 @@ const BotManager = {
 
         const id = this.nextId++;
         const spawnPositions = [
-            { x: 465, y: 525 },
-            { x: 895, y: 535 },
-            { x: 520, y: 635 },
-            { x: 845, y: 630 },
+            { x: 430, y: 510 },
+            { x: 930, y: 520 },
+            { x: 480, y: 635 },
+            { x: 880, y: 630 },
             { x: 683, y: 645 }
         ];
         const pos = spawnPositions[(this.bots.length) % spawnPositions.length];
@@ -66,8 +66,8 @@ const BotManager = {
             online: true,
             locationText: 'возле Правительства: на площади',
 
-            x: pos.x + (Math.random() - 0.5) * 30,
-            y: pos.y + (Math.random() - 0.5) * 20,
+            x: pos.x + (Math.random() - 0.5) * 24,
+            y: pos.y + (Math.random() - 0.5) * 16,
             facing: 1,
             walkPhase: 0,
             isMoving: false,
@@ -135,6 +135,10 @@ const BotManager = {
         this.selectedBotId = null;
     },
 
+    clearSelection() {
+        this.selectedBotId = null;
+    },
+
     getBotById(id) {
         return this.bots.find((b) => b.id === id) || null;
     },
@@ -153,18 +157,45 @@ const BotManager = {
         return null;
     },
 
-    _isPositionBlocked(nx, ny) {
+    _resolveCollisions(x, y) {
         const bounds = GameConfig.world.playableBounds;
-        if (nx < bounds.minX || nx > bounds.maxX || ny < bounds.minY || ny > bounds.maxY) {
-            return true;
-        }
+        let rx = Math.max(bounds.minX, Math.min(bounds.maxX, x));
+        let ry = Math.max(bounds.minY, Math.min(bounds.maxY, y));
+
         const f = GameConfig.objects.fountain;
-        const dx = (nx - f.x) / (f.collisionRx + 14);
-        const dy = (ny - f.y) / (f.collisionRy + 12);
-        if (dx * dx + dy * dy < 1.0) {
-            return true;
+        const padX = f.baseRx + 14;
+        const padY = f.baseRy + 12;
+        const dx = rx - f.x;
+        const dy = ry - f.y;
+        const normDist = Math.sqrt((dx * dx) / (padX * padX) + (dy * dy) / (padY * padY));
+
+        if (normDist < 1.0) {
+            if (normDist < 0.0001) {
+                ry = f.y + padY;
+            } else {
+                rx = f.x + (dx / normDist);
+                ry = f.y + (dy / normDist);
+            }
         }
-        return false;
+
+        const lamps = GameConfig.objects.lamps;
+        for (let i = 0; i < lamps.length; i++) {
+            const lamp = lamps[i];
+            const ldx = rx - lamp.x;
+            const ldy = ry - lamp.y;
+            const ldist = Math.hypot(ldx, ldy);
+            const minR = (lamp.collisionR || 11) + 12;
+            if (ldist < minR) {
+                if (ldist < 0.0001) {
+                    ry = lamp.y + minR;
+                } else {
+                    rx = lamp.x + (ldx / ldist) * minR;
+                    ry = lamp.y + (ldy / ldist) * minR;
+                }
+            }
+        }
+
+        return { x: rx, y: ry };
     },
 
     update(dt) {
@@ -187,18 +218,14 @@ const BotManager = {
                     const dirY = vy / dist;
                     const moveStep = Math.min(dist - 30, speed * stepDt);
 
-                    const nextX = b.x + dirX * moveStep;
-                    const nextY = b.y + dirY * moveStep;
+                    const rawNextX = b.x + dirX * moveStep;
+                    const rawNextY = b.y + dirY * moveStep;
+                    const resolved = this._resolveCollisions(rawNextX, rawNextY);
 
-                    if (!this._isPositionBlocked(nextX, nextY)) {
-                        b.x = nextX;
-                        b.y = nextY;
-                        b.isMoving = true;
-                    } else if (!this._isPositionBlocked(nextX, b.y)) {
-                        b.x = nextX;
-                        b.isMoving = true;
-                    } else if (!this._isPositionBlocked(b.x, nextY)) {
-                        b.y = nextY;
+                    const movedDist = Math.hypot(resolved.x - b.x, resolved.y - b.y);
+                    if (movedDist > 0.15) {
+                        b.x = resolved.x;
+                        b.y = resolved.y;
                         b.isMoving = true;
                     }
 
@@ -206,6 +233,10 @@ const BotManager = {
                         b.facing = dirX >= 0 ? 1 : -1;
                     }
                 }
+            } else {
+                const safePos = this._resolveCollisions(b.x, b.y);
+                b.x = safePos.x;
+                b.y = safePos.y;
             }
 
             if (b.isMoving) {
@@ -216,14 +247,7 @@ const BotManager = {
         }
     },
 
-    renderBots(ctx) {
-        const sorted = [...this.bots].sort((a, b) => a.y - b.y);
-        for (let i = 0; i < sorted.length; i++) {
-            this._drawSimpleBot(ctx, sorted[i]);
-        }
-    },
-
-    _drawSimpleBot(ctx, bot) {
+    renderSingleBot(ctx, bot) {
         const isSelected = bot.id === this.selectedBotId;
         const swing = bot.isMoving ? Math.sin(bot.walkPhase) * 5 : 0;
 
@@ -346,19 +370,70 @@ const BotManager = {
                 setTimeout(tryAttach, 25);
                 return;
             }
-            const originalRender = Renderer.render.bind(Renderer);
             let lastTime = performance.now();
+
             Renderer.render = (deltaTime) => {
                 const now = performance.now();
-                const dt = (deltaTime ? deltaTime / 1000 : (now - lastTime) / 1000);
+                const dt = Math.max(0, Math.min((deltaTime ? deltaTime / 1000 : (now - lastTime) / 1000), 0.1));
                 lastTime = now;
 
                 this.update(dt);
-                originalRender(deltaTime);
+                Renderer.elapsedTime += dt;
+                Renderer._updateParticles(dt);
 
-                if (Renderer.ctx) {
-                    this.renderBots(Renderer.ctx);
+                const ctx = Renderer.ctx;
+                const w = GameConfig.viewport.width;
+                const h = GameConfig.viewport.height;
+
+                ctx.clearRect(0, 0, w, h);
+                Renderer._renderSky(ctx);
+
+                if (Renderer._staticLayerCanvas) {
+                    ctx.drawImage(Renderer._staticLayerCanvas, 0, 0);
                 }
+
+                Renderer._renderWetAsphaltReflections(ctx);
+                Renderer._drawLeftConesAndChains(ctx);
+
+                const renderQueue = [];
+
+                GameConfig.objects.lamps.forEach((lamp) => {
+                    renderQueue.push({
+                        y: lamp.y,
+                        draw: () => Renderer._drawStreetLamp(ctx, lamp)
+                    });
+                });
+
+                GameConfig.objects.leftCones.forEach((cone) => {
+                    renderQueue.push({
+                        y: cone.y,
+                        draw: () => Renderer._drawSingleCone(ctx, cone)
+                    });
+                });
+
+                GameConfig.objects.rightBarriers.forEach((bar) => {
+                    renderQueue.push({
+                        y: bar.y,
+                        draw: () => Renderer._drawRightBarrier(ctx, bar)
+                    });
+                });
+
+                renderQueue.push({
+                    y: GameConfig.objects.fountain.y,
+                    draw: () => Renderer._drawFountain(ctx)
+                });
+
+                this.bots.forEach((bot) => {
+                    renderQueue.push({
+                        y: bot.y,
+                        draw: () => this.renderSingleBot(ctx, bot)
+                    });
+                });
+
+                renderQueue.sort((a, b) => a.y - b.y);
+                renderQueue.forEach((item) => item.draw());
+
+                Renderer._renderWeatherOverlay(ctx);
             };
         };
         tryAttach();
