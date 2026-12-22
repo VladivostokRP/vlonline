@@ -8,12 +8,54 @@ const FactionMenu = {
     container: null,
     _initialized: false,
 
+    uniformCatalog: [
+        { id: 'gov_suit', name: 'Деловой костюм сотрудника Правительства' },
+        { id: 'gov_guard', name: 'Форма службы безопасности (ФСО)' },
+        { id: 'gov_senior', name: 'Строгий костюм старшего состава' },
+        { id: 'gov_governor', name: 'Парадный костюм Губернатора' },
+        { id: 'civilian', name: 'Гражданская одежда' }
+    ],
+
     init() {
         if (this._initialized) return;
         this._initialized = true;
+        this._ensureUniformDefaults();
         this._createContainer();
         this._hookRadialAndCommands();
         this._bindEsc();
+    },
+
+    _ensureUniformDefaults() {
+        const gov = FactionData.getFaction('government');
+        if (!gov) return;
+        if (!gov.uniformByRank) {
+            gov.uniformByRank = {};
+        }
+        gov.ranks.forEach((r) => {
+            if (!gov.uniformByRank[r.level]) {
+                if (r.level === 2) gov.uniformByRank[r.level] = 'gov_guard';
+                else if (r.level >= 9) gov.uniformByRank[r.level] = 'gov_governor';
+                else if (r.level >= 6) gov.uniformByRank[r.level] = 'gov_senior';
+                else gov.uniformByRank[r.level] = 'gov_suit';
+            }
+        });
+    },
+
+    getUniformForRank(factionId, rankLevel) {
+        const faction = FactionData.getFaction(factionId);
+        if (!faction || !faction.uniformByRank) return 'gov_suit';
+        return faction.uniformByRank[rankLevel] || 'gov_suit';
+    },
+
+    getUniformLabel(uniformId) {
+        const found = this.uniformCatalog.find((u) => u.id === uniformId);
+        return found ? found.name : uniformId;
+    },
+
+    _sendFactionRedRadio(text) {
+        const nick = HudManager.playerState.name;
+        const pTag = RadialMenu.playerMembership.tag ? '[' + RadialMenu.playerMembership.tag + '] ' : '';
+        HudManager._addSystemMessage('[R] ' + pTag + nick + ' ' + text, '#f87171');
     },
 
     _createContainer() {
@@ -42,6 +84,8 @@ const FactionMenu = {
         }
         const faction = FactionData.getFaction(membership.factionId);
         if (!faction) return;
+
+        this._ensureUniformDefaults();
 
         if (!this.selectedLeaderRank && faction.ranks.length > 0) {
             this.selectedLeaderRank = faction.ranks[0].level;
@@ -78,6 +122,71 @@ const FactionMenu = {
                     this.open('main');
                     return;
                 }
+
+                const bot = BotManager.getSelectedBot();
+                const faction = FactionData.getFaction(RadialMenu.playerMembership.factionId);
+                const factionName = faction ? faction.name : 'Правительство';
+
+                if (item.id === 'hr_invite_fire' && bot) {
+                    RadialMenu.close(true);
+                    if (bot.factionId === RadialMenu.playerMembership.factionId) {
+                        bot.factionId = null;
+                        bot.rank = 0;
+                        bot.tag = '';
+                        bot.department = '';
+                        bot.warnings = 0;
+                        bot.skinType = 'civilian';
+                        this._sendFactionRedRadio('уволил ' + bot.fullName + ' из фракции «' + factionName + '»');
+                    } else {
+                        bot.factionId = RadialMenu.playerMembership.factionId;
+                        bot.rank = 1;
+                        bot.department = faction ? faction.departments[0] : 'Аппарат Губернатора';
+                        bot.warnings = 0;
+                        bot.skinType = this.getUniformForRank(bot.factionId, 1);
+                        this._sendFactionRedRadio('принял ' + bot.fullName + ' во фракцию «' + factionName + '» на 1 ранг');
+                    }
+                    return;
+                }
+
+                if (item.id === 'hr_promote' && bot) {
+                    RadialMenu.close(true);
+                    const maxLvl = FactionData.getMaxRankLevel(bot.factionId);
+                    if (bot.rank < maxLvl) {
+                        bot.rank += 1;
+                        bot.skinType = this.getUniformForRank(bot.factionId, bot.rank);
+                        const rName = FactionData.getRankName(bot.factionId, bot.rank);
+                        this._sendFactionRedRadio('повысил ' + bot.fullName + ' до должности «' + rName + '» (' + bot.rank + ' ранг)');
+                    }
+                    return;
+                }
+
+                if (item.id === 'hr_demote' && bot) {
+                    RadialMenu.close(true);
+                    if (bot.rank > 1) {
+                        bot.rank -= 1;
+                        bot.skinType = this.getUniformForRank(bot.factionId, bot.rank);
+                        const rName = FactionData.getRankName(bot.factionId, bot.rank);
+                        this._sendFactionRedRadio('понизил ' + bot.fullName + ' до должности «' + rName + '» (' + bot.rank + ' ранг)');
+                    }
+                    return;
+                }
+
+                if (item.id === 'hr_warn' && bot) {
+                    RadialMenu.close(true);
+                    bot.warnings = Math.min(3, bot.warnings + 1);
+                    this._sendFactionRedRadio('выдал выговор сотруднику ' + bot.fullName + ' (' + bot.warnings + '/3)');
+                    return;
+                }
+
+                if (item.id === 'hr_unwarn' && bot) {
+                    RadialMenu.close(true);
+                    if (bot.warnings > 0) {
+                        bot.warnings -= 1;
+                        this._sendFactionRedRadio('снял выговор сотруднику ' + bot.fullName + ' (' + bot.warnings + '/3)');
+                    }
+                    return;
+                }
+
                 prevSector(item);
             };
 
@@ -142,7 +251,7 @@ const FactionMenu = {
         if (this.activeScreen === 'main') {
             innerHtml = this._buildMainScreenHtml(faction, membership);
         } else if (this.activeScreen === 'leader') {
-            innerHtml = this._buildLeaderScreenHtml(faction, membership);
+            innerHtml = this._buildLeaderScreenHtml(faction);
         } else if (this.activeScreen === 'vehicles_spawn') {
             innerHtml = this._buildVehicleSpawnScreenHtml(faction, membership);
         } else if (this.activeScreen === 'database') {
@@ -173,7 +282,6 @@ const FactionMenu = {
             '  <button id="vl-fm-close" style="width:34px;height:34px;border-radius:50%;border:none;background:#ffffff;color:#1e1b4b;font-size:18px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>' +
             '</div>';
     },
-
     _buildMainScreenHtml(faction, membership) {
         const roster = this._getRosterList();
         const q = this.searchQuery.trim().toLowerCase();
@@ -214,8 +322,6 @@ const FactionMenu = {
         const storageColor = faction.storageOpen ? '#4ade80' : '#ef4444';
         const toggleKnobPos = faction.storageOpen ? 'left:34px;background:#22c55e;' : 'left:4px;background:#ffffff;';
 
-        const isLeaderRank = membership.rank >= FactionData.getMaxRankLevel(faction.id) - 1;
-
         return this._buildHeaderHtml(faction.name, true, faction.budget, false) +
             '<div style="flex:1;display:flex;padding:18px 22px;gap:18px;overflow:hidden;">' +
             '  <div style="width:195px;display:flex;flex-direction:column;gap:12px;flex-shrink:0;">' +
@@ -230,10 +336,10 @@ const FactionMenu = {
             '    <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;">' +
             '      <div style="font-size:15px;font-weight:800;line-height:1.15;">АВТО-<br>МОБИЛИ</div>' +
             '      <div style="font-size:11.5px;color:#94a3b8;margin:6px 0 10px;">Спавн авто организации</div>' +
-            '      <button id="vl-fm-cars-btn" style="width:100%;padding:8px 0;border-radius:8px;border:none;background:#38bdf8;color:#0f172a;font-weight:700;font-size:13px;cursor:pointer;">Заспавнить</button>' +
+            '      <button id="vl-fm-cars-btn" style="width:100%;padding:8px 0;border-radius:8px;border:none;background:#38bdf8;color:#0f172a;font-weight:700;font-size:13px;cursor:pointer;">Автопарк</button>' +
             '    </div>' +
             '    <button id="vl-fm-db-btn" style="padding:11px 12px;border-radius:11px;border:1px solid rgba(248,113,113,0.4);background:rgba(220,38,38,0.18);color:#fecaca;font-weight:700;font-size:13px;cursor:pointer;">База данных МВД</button>' +
-            '    <button id="vl-fm-leader-btn" style="margin-top:auto;padding:14px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.08);color:#ffffff;font-weight:800;font-size:14px;cursor:pointer;text-transform:uppercase;">' + (isLeaderRank ? 'Меню лидера' : 'Меню лидера') + '</button>' +
+            '    <button id="vl-fm-leader-btn" style="margin-top:auto;padding:14px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.08);color:#ffffff;font-weight:800;font-size:14px;cursor:pointer;text-transform:uppercase;">Меню лидера</button>' +
             '  </div>' +
             '  <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;">' +
             '    <input id="vl-fm-search" type="text" value="' + this.searchQuery + '" placeholder="Введите ник, ранг, отдел или ID игрока..." style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(15,18,34,0.72);color:#ffffff;font-size:13.5px;outline:none;margin-bottom:12px;">' +
@@ -267,6 +373,7 @@ const FactionMenu = {
             { id: 'basic', title: 'Основные права', sub: 'Принимать/увольнять и т.д.' },
             { id: 'faction', title: 'Фракционные права', sub: 'Права Правительства' },
             { id: 'vehicles', title: 'Автомобили', sub: 'Доступ к автомобилям' },
+            { id: 'uniforms', title: 'Редактирование формы', sub: 'Форма по рангам' },
             { id: 'ranks', title: 'Редактировать ранги', sub: 'Создание и названия рангов' },
             { id: 'depts', title: 'Редактировать отделы', sub: 'Управление отделами' }
         ];
@@ -276,9 +383,9 @@ const FactionMenu = {
             const active = this.leaderTab === t.id;
             const st = active ? 'background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.32);' : 'background:transparent;border-color:transparent;';
             leftTabsHtml += '' +
-                '<div class="vl-ld-tab" data-tab="' + t.id + '" style="padding:11px 13px;border-radius:10px;border:1px solid transparent;cursor:pointer;margin-bottom:6px;' + st + '">' +
-                '  <div style="font-size:13.5px;font-weight:700;color:#ffffff;">' + t.title + '</div>' +
-                '  <div style="font-size:11px;color:#94a3b8;margin-top:2px;">' + t.sub + '</div>' +
+                '<div class="vl-ld-tab" data-tab="' + t.id + '" style="padding:9px 12px;border-radius:10px;border:1px solid transparent;cursor:pointer;margin-bottom:4px;' + st + '">' +
+                '  <div style="font-size:13px;font-weight:700;color:#ffffff;">' + t.title + '</div>' +
+                '  <div style="font-size:10.5px;color:#94a3b8;margin-top:1px;">' + t.sub + '</div>' +
                 '</div>';
         });
 
@@ -288,7 +395,7 @@ const FactionMenu = {
             rankOptions += '<option value="' + r.level + '"' + sel + '>' + r.name + ' (' + r.level + ' ранг)</option>';
         });
 
-        const showRankSelector = (this.leaderTab === 'basic' || this.leaderTab === 'faction' || this.leaderTab === 'vehicles');
+        const showRankSelector = (this.leaderTab === 'basic' || this.leaderTab === 'faction' || this.leaderTab === 'vehicles' || this.leaderTab === 'uniforms');
         const selectorHtml = showRankSelector
             ? '<select id="vl-ld-rank-sel" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#161430;color:#ffffff;font-size:13.5px;font-weight:600;outline:none;">' + rankOptions + '</select>'
             : '';
@@ -338,6 +445,25 @@ const FactionMenu = {
                     '</div>';
             });
             rightBodyHtml += '</div>';
+        } else if (this.leaderTab === 'uniforms') {
+            rightHeaderTitle = 'РЕДАКТИРОВАНИЕ ФОРМЫ';
+            const currentUniform = this.getUniformForRank(faction.id, this.selectedLeaderRank);
+            rightBodyHtml = '<div style="display:flex;flex-direction:column;gap:10px;">' +
+                '<div style="font-size:13px;color:#cbd5e1;margin-bottom:4px;">Выберите комплект формы, который будет автоматически выдаваться сотрудникам данного ранга:</div>';
+
+            this.uniformCatalog.forEach((u) => {
+                const isSelected = currentUniform === u.id;
+                const borderStyle = isSelected ? 'border-color:#4ade80;background:rgba(34,197,94,0.16);' : 'border-color:rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);';
+                rightBodyHtml += '' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:10px;border:1px solid transparent;' + borderStyle + '">' +
+                    '  <div>' +
+                    '    <div style="font-size:14.5px;font-weight:700;">' + u.name + '</div>' +
+                    '    <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">Автоматическая выдача при назначении на ' + this.selectedLeaderRank + ' ранг</div>' +
+                    '  </div>' +
+                    '  <button class="vl-uniform-pick-btn" data-uid="' + u.id + '" style="padding:8px 16px;border-radius:8px;border:none;background:' + (isSelected ? '#22c55e' : '#2563eb') + ';color:' + (isSelected ? '#052e16' : '#ffffff') + ';font-weight:800;font-size:12.5px;cursor:pointer;">' + (isSelected ? 'Выбрано ✓' : 'Назначить') + '</button>' +
+                    '</div>';
+            });
+            rightBodyHtml += '</div>';
         } else if (this.leaderTab === 'ranks') {
             rightHeaderTitle = 'РЕДАКТИРОВАТЬ РАНГИ';
             rightBodyHtml = '' +
@@ -381,13 +507,13 @@ const FactionMenu = {
 
         return this._buildHeaderHtml(faction.name + ' — Меню лидера', false, 0, true) +
             '<div style="flex:1;display:flex;padding:18px 22px;gap:18px;overflow:hidden;">' +
-            '  <div style="width:230px;display:flex;flex-direction:column;background:rgba(255,255,255,0.04);border-radius:12px;padding:12px;flex-shrink:0;">' +
+            '  <div style="width:230px;display:flex;flex-direction:column;background:rgba(255,255,255,0.04);border-radius:12px;padding:10px;flex-shrink:0;">' +
             '    <div>' + leftTabsHtml + '</div>' +
-            '    <button id="vl-ld-announce" style="margin-top:auto;padding:13px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.08);color:#ffffff;font-weight:800;font-size:13px;cursor:pointer;text-transform:uppercase;">Фракционное уведомление</button>' +
+            '    <button id="vl-ld-announce" style="margin-top:auto;padding:12px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.08);color:#ffffff;font-weight:800;font-size:12.5px;cursor:pointer;text-transform:uppercase;">Фракционное уведомление</button>' +
             '  </div>' +
             '  <div style="flex:1;display:flex;flex-direction:column;background:rgba(255,255,255,0.04);border-radius:12px;padding:18px;overflow:hidden;">' +
             '    <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.1);">' +
-            '      <div style="font-size:22px;font-weight:800;">' + rightHeaderTitle + '</div>' +
+            '      <div style="font-size:21px;font-weight:800;">' + rightHeaderTitle + '</div>' +
             '      <div>' + selectorHtml + '</div>' +
             '    </div>' +
             '    <div style="flex:1;overflow-y:auto;padding-right:4px;">' + rightBodyHtml + '</div>' +
@@ -399,15 +525,22 @@ const FactionMenu = {
         let cardsHtml = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">';
         faction.vehicles.forEach((v) => {
             const allowed = FactionData.canDriveVehicle(membership, v.id);
-            const btnHtml = allowed
-                ? '<button class="vl-spawn-car-btn" data-vid="' + v.id + '" style="padding:8px 16px;border-radius:8px;border:none;background:#22c55e;color:#052e16;font-weight:800;font-size:13px;cursor:pointer;">Выбрать место (ЛКМ)</button>'
-                : '<span style="padding:6px 12px;border-radius:7px;background:rgba(239,68,68,0.2);color:#fca5a5;font-size:12px;font-weight:700;">Не доступно по рангу</span>';
+            const spawned = VehicleManager.isVehicleSpawned(v.id);
+
+            let btnHtml = '';
+            if (!allowed) {
+                btnHtml = '<span style="padding:6px 12px;border-radius:7px;background:rgba(239,68,68,0.2);color:#fca5a5;font-size:12px;font-weight:700;">Не доступно по рангу</span>';
+            } else if (spawned) {
+                btnHtml = '<button class="vl-despawn-car-btn" data-vid="' + v.id + '" style="padding:8px 16px;border-radius:8px;border:none;background:#dc2626;color:#ffffff;font-weight:800;font-size:13px;cursor:pointer;">Респавн (удалить)</button>';
+            } else {
+                btnHtml = '<button class="vl-spawn-car-btn" data-vid="' + v.id + '" style="padding:8px 16px;border-radius:8px;border:none;background:#22c55e;color:#052e16;font-weight:800;font-size:13px;cursor:pointer;">Выбрать место (ЛКМ)</button>';
+            }
 
             cardsHtml += '' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:11px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);">' +
                 '  <div>' +
                 '    <div style="font-size:15px;font-weight:700;color:#ffffff;">' + v.model + '</div>' +
-                '    <div style="font-size:12px;color:#94a3b8;margin-top:3px;">Госномер: ' + v.plate + ' | Мигалки + тонировка</div>' +
+                '    <div style="font-size:12px;color:#94a3b8;margin-top:3px;">Госномер: ' + v.plate + ' | ' + (spawned ? '<span style="color:#4ade80;">На парковке</span>' : 'В гараже организации') + '</div>' +
                 '  </div>' +
                 '  <div>' + btnHtml + '</div>' +
                 '</div>';
@@ -416,7 +549,7 @@ const FactionMenu = {
 
         return this._buildHeaderHtml('Автопарк: ' + faction.name, false, 0, true) +
             '<div style="flex:1;padding:20px 24px;overflow-y:auto;">' +
-            '  <div style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px;">Выберите служебный автомобиль. После нажатия окно закроется, и вы сможете указать точку спавна на площади кликом ЛКМ.</div>' +
+            '  <div style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px;">Выберите служебный автомобиль для спавна кликом ЛКМ или верните уже заспавненный автомобиль обратно в автопарк.</div>' +
             cardsHtml +
             '</div>';
     },
@@ -486,7 +619,7 @@ const FactionMenu = {
                     }
                     faction.storageOpen = !faction.storageOpen;
                     const stateWord = faction.storageOpen ? 'открыл' : 'закрыл';
-                    HudManager._addSystemMessage('* ' + HudManager.playerState.name + ' ' + stateWord + ' склад организации', '#f0abfc');
+                    this._sendFactionRedRadio(stateWord + ' склад организации');
                     this.renderHtml();
                 };
             }
@@ -549,6 +682,19 @@ const FactionMenu = {
                 };
             });
 
+            this.container.querySelectorAll('.vl-uniform-pick-btn').forEach((btn) => {
+                btn.onclick = () => {
+                    const uid = btn.getAttribute('data-uid');
+                    faction.uniformByRank[this.selectedLeaderRank] = uid;
+                    BotManager.bots.forEach((b) => {
+                        if (b.factionId === faction.id && b.rank === this.selectedLeaderRank) {
+                            b.skinType = uid;
+                        }
+                    });
+                    this.renderHtml();
+                };
+            });
+
             const addRankBtn = document.getElementById('vl-add-rank-btn');
             if (addRankBtn) {
                 addRankBtn.onclick = () => {
@@ -559,6 +705,7 @@ const FactionMenu = {
                     faction.ranks.push({ level: nextLvl, name: val });
                     faction.rankPermissions[nextLvl] = {};
                     faction.vehicleAccessByRank[nextLvl] = {};
+                    faction.uniformByRank[nextLvl] = 'gov_suit';
                     this.selectedLeaderRank = nextLvl;
                     this.renderHtml();
                 };
@@ -582,6 +729,7 @@ const FactionMenu = {
                     faction.ranks = faction.ranks.filter((r) => r.level !== lvl);
                     delete faction.rankPermissions[lvl];
                     delete faction.vehicleAccessByRank[lvl];
+                    delete faction.uniformByRank[lvl];
                     if (this.selectedLeaderRank === lvl && faction.ranks.length > 0) {
                         this.selectedLeaderRank = faction.ranks[0].level;
                     }
@@ -641,7 +789,25 @@ const FactionMenu = {
                     const vSpec = faction.vehicles.find((v) => v.id === vid);
                     if (vSpec) {
                         this.close();
-                        VehicleManager.startSpawnPlacement(vSpec);
+                        VehicleManager.startSpawnPlacement({
+                            id: vSpec.id,
+                            model: vSpec.model,
+                            bodyType: vSpec.bodyType,
+                            plate: vSpec.plate,
+                            paintColor: '#101318',
+                            isGov: true
+                        });
+                    }
+                };
+            });
+
+            this.container.querySelectorAll('.vl-despawn-car-btn').forEach((btn) => {
+                btn.onclick = () => {
+                    const vid = btn.getAttribute('data-vid');
+                    const removed = VehicleManager.despawnVehicleBySpecId(vid);
+                    if (removed) {
+                        this._sendFactionRedRadio('вернул служебный автомобиль «' + removed.model + '» [' + removed.plate + '] в автопарк');
+                        this.renderHtml();
                     }
                 };
             });
@@ -662,7 +828,7 @@ const FactionMenu = {
                     if (bot) {
                         bot.wantedLevel = 0;
                         bot.wantedReason = '';
-                        HudManager._addSystemMessage('* ' + HudManager.playerState.name + ' удалил ' + bot.fullName + ' из базы розыска через планшет', '#f0abfc');
+                        this._sendFactionRedRadio('удалил ' + bot.fullName + ' из базы розыска');
                         this.renderHtml();
                     }
                 };
@@ -676,7 +842,6 @@ const FactionMenu = {
         if (!target) return;
 
         const maxLvl = FactionData.getMaxRankLevel(faction.id);
-        const nick = HudManager.playerState.name;
 
         if (act === 'promote') {
             if (!FactionData.hasPermission(membership, 'hrPromoteDemote')) {
@@ -687,8 +852,9 @@ const FactionMenu = {
                 membership.rank = Math.min(maxLvl, membership.rank + 1);
             } else if (target.ref) {
                 target.ref.rank = Math.min(maxLvl, target.ref.rank + 1);
+                target.ref.skinType = this.getUniformForRank(faction.id, target.ref.rank);
             }
-            HudManager._addSystemMessage('* ' + nick + ' повысил сотрудника ' + target.fullName + ' через планшет', '#f0abfc');
+            this._sendFactionRedRadio('повысил сотрудника ' + target.fullName);
             this.renderHtml();
         } else if (act === 'demote') {
             if (!FactionData.hasPermission(membership, 'hrPromoteDemote')) {
@@ -699,8 +865,9 @@ const FactionMenu = {
                 membership.rank = Math.max(1, membership.rank - 1);
             } else if (target.ref) {
                 target.ref.rank = Math.max(1, target.ref.rank - 1);
+                target.ref.skinType = this.getUniformForRank(faction.id, target.ref.rank);
             }
-            HudManager._addSystemMessage('* ' + nick + ' понизил сотрудника ' + target.fullName + ' через планшет', '#f0abfc');
+            this._sendFactionRedRadio('понизил сотрудника ' + target.fullName);
             this.renderHtml();
         } else if (act === 'warn') {
             if (!FactionData.hasPermission(membership, 'hrWarn')) {
@@ -709,7 +876,7 @@ const FactionMenu = {
             }
             if (target.isSelf) membership.warnings = Math.min(3, (membership.warnings || 0) + 1);
             else if (target.ref) target.ref.warnings = Math.min(3, target.ref.warnings + 1);
-            HudManager._addSystemMessage('* ' + nick + ' выдал выговор сотруднику ' + target.fullName, '#f0abfc');
+            this._sendFactionRedRadio('выдал выговор сотруднику ' + target.fullName);
             this.renderHtml();
         } else if (act === 'unwarn') {
             if (!FactionData.hasPermission(membership, 'hrWarn')) {
@@ -718,7 +885,7 @@ const FactionMenu = {
             }
             if (target.isSelf) membership.warnings = Math.max(0, (membership.warnings || 0) - 1);
             else if (target.ref) target.ref.warnings = Math.max(0, target.ref.warnings - 1);
-            HudManager._addSystemMessage('* ' + nick + ' снял выговор сотруднику ' + target.fullName, '#f0abfc');
+            this._sendFactionRedRadio('снял выговор сотруднику ' + target.fullName);
             this.renderHtml();
         } else if (act === 'tag') {
             if (!FactionData.hasPermission(membership, 'hrTag')) {
@@ -730,7 +897,7 @@ const FactionMenu = {
                 const clean = newTag.trim().toUpperCase();
                 if (target.isSelf) membership.tag = clean;
                 else if (target.ref) target.ref.tag = clean;
-                HudManager._addSystemMessage('* ' + nick + ' обновил служебный тег сотрудника ' + target.fullName, '#f0abfc');
+                this._sendFactionRedRadio('установил новый тег сотруднику ' + target.fullName);
                 this.renderHtml();
             }
         } else if (act === 'dept') {
@@ -742,7 +909,7 @@ const FactionMenu = {
             const nextDept = faction.departments[(currentIdx + 1) % faction.departments.length];
             if (target.isSelf) membership.department = nextDept;
             else if (target.ref) target.ref.department = nextDept;
-            HudManager._addSystemMessage('* ' + nick + ' перевел сотрудника ' + target.fullName + ' в отдел «' + nextDept + '»', '#f0abfc');
+            this._sendFactionRedRadio('перевел сотрудника ' + target.fullName + ' в отдел «' + nextDept + '»');
             this.renderHtml();
         } else if (act === 'bonus') {
             if (!FactionData.hasPermission(membership, 'hrBonus')) {
@@ -754,7 +921,7 @@ const FactionMenu = {
             if (sum > 0 && faction.budget >= sum) {
                 faction.budget -= sum;
                 if (target.isSelf) HudManager.addMoney(sum);
-                HudManager._addSystemMessage('* ' + nick + ' выплатил премию ' + HudManager._formatNumber(sum) + ' руб. сотруднику ' + target.fullName, '#f0abfc');
+                this._sendFactionRedRadio('выплатил премию ' + HudManager._formatNumber(sum) + ' руб. сотруднику ' + target.fullName);
                 this.renderHtml();
             }
         } else if (act === 'fire') {
@@ -774,7 +941,7 @@ const FactionMenu = {
                 target.ref.warnings = 0;
                 target.ref.skinType = 'civilian';
                 this.selectedMemberUid = 'self';
-                HudManager._addSystemMessage('* ' + nick + ' уволил сотрудника ' + target.fullName + ' из фракции', '#f0abfc');
+                this._sendFactionRedRadio('уволил сотрудника ' + target.fullName + ' из фракции');
                 this.renderHtml();
             }
         }
@@ -784,4 +951,3 @@ const FactionMenu = {
 window.addEventListener('DOMContentLoaded', () => {
     FactionMenu.init();
 });
-
