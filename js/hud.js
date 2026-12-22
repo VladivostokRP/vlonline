@@ -58,6 +58,20 @@ const HudManager = {
         this._hookRenderer();
     },
 
+    _isExternalInputFocused() {
+        const active = document.activeElement;
+        if (active && active !== this._hiddenInput) {
+            const tag = active.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) {
+                return true;
+            }
+        }
+        if (typeof RadialMenu !== 'undefined' && RadialMenu.isModalOpen && RadialMenu.isModalOpen()) {
+            return true;
+        }
+        return false;
+    },
+
     _createHiddenInput() {
         const input = document.createElement('input');
         input.type = 'text';
@@ -103,9 +117,9 @@ const HudManager = {
         });
 
         input.addEventListener('blur', () => {
-            if (this.chat.isOpen) {
+            if (this.chat.isOpen && !this._isExternalInputFocused()) {
                 setTimeout(() => {
-                    if (this.chat.isOpen && this._hiddenInput) {
+                    if (this.chat.isOpen && !this._isExternalInputFocused() && this._hiddenInput) {
                         this._hiddenInput.focus();
                     }
                 }, 10);
@@ -178,6 +192,10 @@ const HudManager = {
 
     _bindEvents() {
         window.addEventListener('keydown', (e) => {
+            if (this._isExternalInputFocused()) {
+                return;
+            }
+
             if (this.chat.isOpen) {
                 if (e.key === 'Escape') {
                     e.preventDefault();
@@ -203,7 +221,7 @@ const HudManager = {
                 return;
             }
             Renderer.canvas.addEventListener('mousedown', (e) => {
-                if (e.button !== 0) {
+                if (e.button !== 0 || this._isExternalInputFocused()) {
                     return;
                 }
                 const rect = Renderer.canvas.getBoundingClientRect();
@@ -245,6 +263,9 @@ const HudManager = {
     },
 
     openChat(asCommand) {
+        if (this._isExternalInputFocused()) {
+            return;
+        }
         this.chat.isOpen = true;
         this.chat.cursorBlinkTimer = 0;
         this.chat.historyIndex = -1;
