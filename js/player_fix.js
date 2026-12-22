@@ -1,7 +1,7 @@
 (function () {
     const bootPlayerFix = () => {
         if (typeof PlayerManager === 'undefined' || typeof Renderer === 'undefined' || typeof HudManager === 'undefined') {
-            setTimeout(bootPlayerFix, 25);
+            setTimeout(bootPlayerFix, 20);
             return;
         }
 
@@ -15,17 +15,28 @@
             this.playerState.stamina = Math.max(0, Math.min(100, val));
         };
 
-        const origHudRender = HudManager.render.bind(HudManager);
-        HudManager.render = function (ctx) {
-            origHudRender(ctx);
+        const hudMethodName = typeof HudManager.draw === 'function' ? 'draw' : 'render';
+        const origHudDraw = HudManager[hudMethodName].bind(HudManager);
+
+        HudManager[hudMethodName] = function (ctx) {
+            origHudDraw(ctx);
 
             const radius = 21;
-            const baseY = 58;
-            const hungerX = 1136;
-            const staminaX = 1084;
+            const colX = 1236;
+            const hungerY = 126;
+            const staminaY = 182;
 
-            const drawGauge = (cx, cy, pct, colorHex, kind) => {
+            const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
                 ctx.save();
+
+                ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                ctx.fillText(String(pct), cx - radius - 8, cy + 1);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(String(pct), cx - radius - 9, cy);
+
                 ctx.beginPath();
                 ctx.arc(cx, cy, radius, 0, Math.PI * 2);
                 ctx.fillStyle = 'rgba(10, 12, 16, 0.86)';
@@ -67,8 +78,8 @@
                 ctx.restore();
             };
 
-            drawGauge(hungerX, baseY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
-            drawGauge(staminaX, baseY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
+            drawGaugeWithNum(colX, hungerY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
+            drawGaugeWithNum(colX, staminaY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
         };
 
         PlayerManager._patchBotAndSceneRender();
@@ -186,14 +197,14 @@
         };
         requestAnimationFrame(stepLoop);
 
-        const renderTargetName = typeof Renderer.render === 'function' ? 'render' : 'renderFrame';
-        if (typeof Renderer[renderTargetName] === 'function') {
+        const renderMethodName = typeof Renderer.draw === 'function' ? 'draw' : (typeof Renderer.render === 'function' ? 'render' : 'renderFrame');
+        if (typeof Renderer[renderMethodName] === 'function') {
             if (typeof VehicleManager !== 'undefined' && VehicleManager.drawSingleVehicle) {
                 VehicleManager.drawAll = function () {};
             }
-            const origSceneRender = Renderer[renderTargetName].bind(Renderer);
-            Renderer[renderTargetName] = function () {
-                origSceneRender();
+            const origSceneDraw = Renderer[renderMethodName].bind(Renderer);
+            Renderer[renderMethodName] = function () {
+                origSceneDraw();
                 const ctx = this.ctx;
                 if (!ctx) return;
 
@@ -228,8 +239,8 @@
                     drawQueue[i].render();
                 }
 
-                if (typeof HudManager !== 'undefined' && HudManager.render) {
-                    HudManager.render(ctx);
+                if (typeof HudManager !== 'undefined' && typeof HudManager[hudMethodName] === 'function') {
+                    HudManager[hudMethodName](ctx);
                 }
             };
         }
