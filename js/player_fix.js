@@ -1,4 +1,209 @@
 (function () {
+    const moveKeys = {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        crouch: false,
+        sprint: false
+    };
+
+    const isTypingText = () => {
+        const el = document.activeElement;
+        if (!el) return false;
+        const tag = el.tagName.toLowerCase();
+        return (tag === 'input' || tag === 'textarea');
+    };
+
+    const isAnyOverlayOpen = () => {
+        if (isTypingText()) return true;
+        if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || RadialMenu.activeModal)) return true;
+        if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
+        if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
+        if (typeof InventoryManager !== 'undefined' && InventoryManager.isOpen) return true;
+        if (typeof ClothingMenu !== 'undefined' && ClothingMenu.isOpen) return true;
+        return false;
+    };
+
+    const isCollision = (nx, ny, currentZ) => {
+        if (nx < 45 || nx > 1320 || ny < 295 || ny > 745) return true;
+
+        const fdx = nx - 683;
+        const fdy = (ny - 488) * 1.55;
+        if (Math.hypot(fdx, fdy) < 92 && currentZ < 24) {
+            return true;
+        }
+
+        if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles)) {
+            for (let i = 0; i < VehicleManager.vehicles.length; i++) {
+                const v = VehicleManager.vehicles[i];
+                const halfW = (v.width || 135) * 0.42;
+                const halfH = (v.height || 54) * 0.34;
+                if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && currentZ < 28) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
+    window.addEventListener('keydown', (e) => {
+        if (isAnyOverlayOpen()) return;
+
+        const code = e.code;
+        const k = (e.key || '').toLowerCase();
+
+        if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') moveKeys.up = true;
+        if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') moveKeys.down = true;
+        if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') moveKeys.left = true;
+        if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') moveKeys.right = true;
+        if (e.key === 'Shift') moveKeys.crouch = true;
+        if (e.key === 'Control') moveKeys.sprint = true;
+
+        if (code === 'Space' && typeof PlayerManager !== 'undefined') {
+            e.preventDefault();
+            const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
+                ? HudManager.playerState.stamina
+                : 100;
+            if (PlayerManager.z <= 0.5 && st >= 8) {
+                PlayerManager.vz = 7.6;
+                if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
+                    HudManager.setStamina(st - 8);
+                }
+            }
+        }
+    }, true);
+
+    window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        const k = (e.key || '').toLowerCase();
+
+        if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') moveKeys.up = false;
+        if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') moveKeys.down = false;
+        if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') moveKeys.left = false;
+        if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') moveKeys.right = false;
+        if (e.key === 'Shift') moveKeys.crouch = false;
+        if (e.key === 'Control') moveKeys.sprint = false;
+    }, true);
+
+    window.addEventListener('blur', () => {
+        moveKeys.up = false;
+        moveKeys.down = false;
+        moveKeys.left = false;
+        moveKeys.right = false;
+        moveKeys.crouch = false;
+        moveKeys.sprint = false;
+    });
+
+    window.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !isAnyOverlayOpen()) {
+            e.stopImmediatePropagation();
+            if (typeof PlayerManager !== 'undefined' && PlayerManager.triggerPunch) {
+                PlayerManager.triggerPunch();
+            }
+        }
+    }, true);
+
+    let lastStepTime = performance.now();
+    const stepLoop = (now) => {
+        const dt = Math.min(0.05, (now - lastStepTime) / 1000);
+        lastStepTime = now;
+
+        if (typeof PlayerManager !== 'undefined') {
+            if (PlayerManager.punchTimer > 0) {
+                PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
+            }
+
+            if (isAnyOverlayOpen()) {
+                moveKeys.up = false;
+                moveKeys.down = false;
+                moveKeys.left = false;
+                moveKeys.right = false;
+                moveKeys.crouch = false;
+                moveKeys.sprint = false;
+            }
+
+            let vx = 0;
+            let vy = 0;
+            if (moveKeys.up) vy -= 1;
+            if (moveKeys.down) vy += 1;
+            if (moveKeys.left) vx -= 1;
+            if (moveKeys.right) vx += 1;
+
+            const moving = (vx !== 0 || vy !== 0);
+            if (moving) {
+                const len = Math.hypot(vx, vy);
+                vx /= len;
+                vy /= len;
+
+                if (vy < -0.35 && vx < -0.35) PlayerManager.dir = 'up_left';
+                else if (vy < -0.35 && vx > 0.35) PlayerManager.dir = 'up_right';
+                else if (vy > 0.35 && vx < -0.35) PlayerManager.dir = 'down_left';
+                else if (vy > 0.35 && vx > 0.35) PlayerManager.dir = 'down_right';
+                else if (vy < -0.5) PlayerManager.dir = 'up';
+                else if (vy > 0.5) PlayerManager.dir = 'down';
+                else if (vx < -0.5) PlayerManager.dir = 'left';
+                else if (vx > 0.5) PlayerManager.dir = 'right';
+            }
+
+            PlayerManager.isCrouch = moveKeys.crouch && PlayerManager.z <= 0.5;
+            const curStamina = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
+                ? HudManager.playerState.stamina
+                : 100;
+            const curHunger = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.hunger === 'number')
+                ? HudManager.playerState.hunger
+                : 100;
+
+            PlayerManager.isRunning = moving && moveKeys.sprint && !PlayerManager.isCrouch && curStamina > 2;
+
+            let moveSpeed = 155;
+            if (PlayerManager.isCrouch) moveSpeed = 75;
+            else if (PlayerManager.isRunning) moveSpeed = 265;
+
+            if (moving) {
+                const stepX = vx * moveSpeed * dt;
+                const stepY = vy * moveSpeed * 0.78 * dt;
+
+                if (!isCollision(PlayerManager.x + stepX, PlayerManager.y, PlayerManager.z)) {
+                    PlayerManager.x += stepX;
+                }
+                if (!isCollision(PlayerManager.x, PlayerManager.y + stepY, PlayerManager.z)) {
+                    PlayerManager.y += stepY;
+                }
+
+                PlayerManager.speedNorm = Math.min(1, PlayerManager.speedNorm + dt * 7);
+                const animRate = PlayerManager.isRunning ? 13.5 : (PlayerManager.isCrouch ? 6.2 : 8.8);
+                PlayerManager.phase += dt * animRate;
+            } else {
+                PlayerManager.speedNorm = Math.max(0, PlayerManager.speedNorm - dt * 8);
+                PlayerManager.phase += dt * 2.2;
+            }
+
+            if (PlayerManager.z > 0 || PlayerManager.vz !== 0) {
+                PlayerManager.z += PlayerManager.vz;
+                PlayerManager.vz -= 24 * dt;
+                if (PlayerManager.z <= 0) {
+                    PlayerManager.z = 0;
+                    PlayerManager.vz = 0;
+                }
+            }
+
+            if (typeof HudManager !== 'undefined' && HudManager.setStamina && HudManager.setHunger) {
+                if (PlayerManager.isRunning) {
+                    HudManager.setStamina(curStamina - 14 * dt);
+                    HudManager.setHunger(curHunger - 2.4 * dt);
+                } else {
+                    const regenRate = moving ? 6.5 : 13.5;
+                    HudManager.setStamina(curStamina + regenRate * dt);
+                    HudManager.setHunger(curHunger - 0.25 * dt);
+                }
+            }
+        }
+
+        requestAnimationFrame(stepLoop);
+    };
+    requestAnimationFrame(stepLoop);
+
     const bootPlayerFix = () => {
         if (typeof PlayerManager === 'undefined' || typeof Renderer === 'undefined' || typeof HudManager === 'undefined') {
             setTimeout(bootPlayerFix, 20);
@@ -17,108 +222,6 @@
 
         PlayerManager.x = 683;
         PlayerManager.y = 635;
-        PlayerManager.z = 0;
-        PlayerManager.vz = 0;
-
-        const moveKeys = {
-            up: false,
-            down: false,
-            left: false,
-            right: false,
-            crouch: false,
-            sprint: false
-        };
-
-        const isTypingText = () => {
-            const el = document.activeElement;
-            if (!el) return false;
-            const tag = el.tagName.toLowerCase();
-            return (tag === 'input' || tag === 'textarea');
-        };
-
-        const isAnyOverlayOpen = () => {
-            if (isTypingText()) return true;
-            if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || RadialMenu.activeModal)) return true;
-            if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
-            if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
-            if (typeof InventoryManager !== 'undefined' && InventoryManager.isOpen) return true;
-            if (typeof ClothingMenu !== 'undefined' && ClothingMenu.isOpen) return true;
-            return false;
-        };
-
-        const isCollision = (nx, ny, currentZ) => {
-            if (nx < 45 || nx > 1320 || ny < 295 || ny > 745) return true;
-
-            const fdx = nx - 683;
-            const fdy = (ny - 488) * 1.55;
-            if (Math.hypot(fdx, fdy) < 92 && currentZ < 24) {
-                return true;
-            }
-
-            if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles)) {
-                for (let i = 0; i < VehicleManager.vehicles.length; i++) {
-                    const v = VehicleManager.vehicles[i];
-                    const halfW = (v.width || 135) * 0.42;
-                    const halfH = (v.height || 54) * 0.34;
-                    if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && currentZ < 28) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-
-        window.addEventListener('keydown', (e) => {
-            if (isAnyOverlayOpen()) return;
-
-            const code = e.code;
-            const k = e.key.toLowerCase();
-
-            if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') moveKeys.up = true;
-            if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') moveKeys.down = true;
-            if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') moveKeys.left = true;
-            if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') moveKeys.right = true;
-            if (e.key === 'Shift') moveKeys.crouch = true;
-            if (e.key === 'Control') moveKeys.sprint = true;
-
-            if (code === 'Space') {
-                e.preventDefault();
-                if (PlayerManager.z <= 0.5 && HudManager.playerState.stamina >= 8) {
-                    PlayerManager.vz = 7.6;
-                    HudManager.setStamina(HudManager.playerState.stamina - 8);
-                }
-            }
-        }, true);
-
-        window.addEventListener('keyup', (e) => {
-            const code = e.code;
-            const k = e.key.toLowerCase();
-
-            if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') moveKeys.up = false;
-            if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') moveKeys.down = false;
-            if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') moveKeys.left = false;
-            if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') moveKeys.right = false;
-            if (e.key === 'Shift') moveKeys.crouch = false;
-            if (e.key === 'Control') moveKeys.sprint = false;
-        }, true);
-
-        window.addEventListener('blur', () => {
-            moveKeys.up = false;
-            moveKeys.down = false;
-            moveKeys.left = false;
-            moveKeys.right = false;
-            moveKeys.crouch = false;
-            moveKeys.sprint = false;
-        });
-
-        window.addEventListener('mousedown', (e) => {
-            if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !isAnyOverlayOpen()) {
-                e.stopImmediatePropagation();
-                PlayerManager.triggerPunch();
-            }
-        }, true);
-
-        PlayerManager._patchBotAndSceneRender();
 
         if (typeof BotManager !== 'undefined') {
             BotManager.render = function () {};
@@ -419,97 +522,6 @@
             drawGaugeWithNum(colX, hungerY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
             drawGaugeWithNum(colX, staminaY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
         };
-
-        let lastStepTime = performance.now();
-        const stepLoop = (now) => {
-            const dt = Math.min(0.05, (now - lastStepTime) / 1000);
-            lastStepTime = now;
-
-            if (PlayerManager.punchTimer > 0) {
-                PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
-            }
-
-            if (isAnyOverlayOpen()) {
-                moveKeys.up = false;
-                moveKeys.down = false;
-                moveKeys.left = false;
-                moveKeys.right = false;
-                moveKeys.crouch = false;
-                moveKeys.sprint = false;
-            }
-
-            let vx = 0;
-            let vy = 0;
-            if (moveKeys.up) vy -= 1;
-            if (moveKeys.down) vy += 1;
-            if (moveKeys.left) vx -= 1;
-            if (moveKeys.right) vx += 1;
-
-            const moving = (vx !== 0 || vy !== 0);
-            if (moving) {
-                const len = Math.hypot(vx, vy);
-                vx /= len;
-                vy /= len;
-
-                if (vy < -0.35 && vx < -0.35) PlayerManager.dir = 'up_left';
-                else if (vy < -0.35 && vx > 0.35) PlayerManager.dir = 'up_right';
-                else if (vy > 0.35 && vx < -0.35) PlayerManager.dir = 'down_left';
-                else if (vy > 0.35 && vx > 0.35) PlayerManager.dir = 'down_right';
-                else if (vy < -0.5) PlayerManager.dir = 'up';
-                else if (vy > 0.5) PlayerManager.dir = 'down';
-                else if (vx < -0.5) PlayerManager.dir = 'left';
-                else if (vx > 0.5) PlayerManager.dir = 'right';
-            }
-
-            PlayerManager.isCrouch = moveKeys.crouch && PlayerManager.z <= 0.5;
-            const curStamina = HudManager.playerState.stamina;
-            const curHunger = HudManager.playerState.hunger;
-            PlayerManager.isRunning = moving && moveKeys.sprint && !PlayerManager.isCrouch && curStamina > 2;
-
-            let moveSpeed = 148;
-            if (PlayerManager.isCrouch) moveSpeed = 72;
-            else if (PlayerManager.isRunning) moveSpeed = 255;
-
-            if (moving) {
-                const stepX = vx * moveSpeed * dt;
-                const stepY = vy * moveSpeed * 0.78 * dt;
-
-                if (!isCollision(PlayerManager.x + stepX, PlayerManager.y, PlayerManager.z)) {
-                    PlayerManager.x += stepX;
-                }
-                if (!isCollision(PlayerManager.x, PlayerManager.y + stepY, PlayerManager.z)) {
-                    PlayerManager.y += stepY;
-                }
-
-                PlayerManager.speedNorm = Math.min(1, PlayerManager.speedNorm + dt * 7);
-                const animRate = PlayerManager.isRunning ? 13.5 : (PlayerManager.isCrouch ? 6.2 : 8.8);
-                PlayerManager.phase += dt * animRate;
-            } else {
-                PlayerManager.speedNorm = Math.max(0, PlayerManager.speedNorm - dt * 8);
-                PlayerManager.phase += dt * 2.2;
-            }
-
-            if (PlayerManager.z > 0 || PlayerManager.vz !== 0) {
-                PlayerManager.z += PlayerManager.vz;
-                PlayerManager.vz -= 24 * dt;
-                if (PlayerManager.z <= 0) {
-                    PlayerManager.z = 0;
-                    PlayerManager.vz = 0;
-                }
-            }
-
-            if (PlayerManager.isRunning) {
-                HudManager.setStamina(curStamina - 14 * dt);
-                HudManager.setHunger(curHunger - 2.4 * dt);
-            } else {
-                const regenRate = moving ? 6.5 : 13.5;
-                HudManager.setStamina(curStamina + regenRate * dt);
-                HudManager.setHunger(curHunger - 0.25 * dt);
-            }
-
-            requestAnimationFrame(stepLoop);
-        };
-        requestAnimationFrame(stepLoop);
 
         PlayerManager._hookCommands();
     };
