@@ -49,6 +49,12 @@
     <script src="js/time.js?v=1"></script>
     <script src="js/renderer.js?v=1"></script>
     <script src="js/main.js?v=1"></script>
+        <script>
+        window.__VL_KEYS = {};
+        window.addEventListener('keydown', (e) => { window.__VL_KEYS[e.code] = true; }, true);
+        window.addEventListener('keyup', (e) => { window.__VL_KEYS[e.code] = false; }, true);
+        window.addEventListener('blur', () => { window.__VL_KEYS = {}; });
+    </script>
     <script src="js/hud.js?v=5"></script>
     <script src="js/faction_data.js?v=2"></script>
     <script src="js/bots.js?v=5"></script>
@@ -60,7 +66,7 @@
         <script src="js/documents_fix.js?v=3"></script>
         <script src="js/phone.js?v=2"></script>
     <script src="js/phone_fix.js?v=1"></script>
-            <script src="js/player.js?v=3"></script>
+            <script src="js/player.js?v=4"></script>
     <script src="js/clothing_menu.js?v=1"></script>
 </body>
 </html>
