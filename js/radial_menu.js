@@ -69,10 +69,13 @@ const RadialMenu = {
             this.activeModal.style.display = 'none';
             this.activeModal.innerHTML = '';
         }
+        if (typeof BotManager !== 'undefined' && BotManager.clearSelection) {
+            BotManager.clearSelection();
+        }
     },
 
     isModalOpen() {
-        return this.activeModal && this.activeModal.style.display === 'flex';
+        return Boolean(this.activeModal && this.activeModal.style.display === 'flex');
     },
 
     _bindInputs() {
@@ -97,7 +100,7 @@ const RadialMenu = {
                 if (this.isSelectingTarget) {
                     this.cancelTargetSelection();
                 } else if (this.isOpen) {
-                    this.close();
+                    this.close(true);
                 } else {
                     this.open('main');
                 }
@@ -107,7 +110,7 @@ const RadialMenu = {
                     this.cancelTargetSelection();
                 } else if (this.isOpen) {
                     e.preventDefault();
-                    this.close();
+                    this.close(true);
                 }
             }
         });
@@ -134,7 +137,7 @@ const RadialMenu = {
                 if (e.button === 2) {
                     if (this.isOpen || this.isSelectingTarget) {
                         e.preventDefault();
-                        this.close();
+                        this.close(true);
                         this.cancelTargetSelection();
                     }
                     return;
@@ -167,7 +170,7 @@ const RadialMenu = {
                     } else {
                         const dist = Math.hypot(pt.x - this.centerX, pt.y - this.centerY);
                         if (dist > this.outerRadius) {
-                            this.close();
+                            this.close(true);
                         }
                     }
                 }
@@ -194,23 +197,32 @@ const RadialMenu = {
 
     open(menuName) {
         this.currentMenu = menuName || 'main';
+        if (this.currentMenu === 'main' && typeof BotManager !== 'undefined' && BotManager.clearSelection) {
+            BotManager.clearSelection();
+        }
         this.isOpen = true;
         this.isSelectingTarget = false;
         this.hoveredIndex = -1;
     },
 
-    close() {
+    close(clearTarget) {
         this.isOpen = false;
         this.hoveredIndex = -1;
+        if (clearTarget !== false && typeof BotManager !== 'undefined' && BotManager.clearSelection) {
+            BotManager.clearSelection();
+        }
     },
 
     startTargetSelection() {
-        this.close();
+        this.close(true);
         this.isSelectingTarget = true;
     },
 
     cancelTargetSelection() {
         this.isSelectingTarget = false;
+        if (typeof BotManager !== 'undefined' && BotManager.clearSelection) {
+            BotManager.clearSelection();
+        }
     },
 
     _updateHover(mx, my) {
@@ -370,12 +382,6 @@ const RadialMenu = {
                     available: isEmployee && FactionData.hasPermission(this.playerMembership, 'wanted')
                 },
                 {
-                    id: 'open_database',
-                    label: 'База данных',
-                    icon: 'db',
-                    available: isEmployee && FactionData.hasPermission(this.playerMembership, 'database')
-                },
-                {
                     id: 'do_frisk',
                     label: 'Провести обыск',
                     icon: 'search',
@@ -486,7 +492,7 @@ const RadialMenu = {
         const factionName = faction ? faction.name : 'Правительство';
 
         if (item.id === 'inventory') {
-            this.close();
+            this.close(true);
             if (this.playerInventory.length === 0) {
                 HudManager._addSystemMessage('[Инвентарь] Ваш инвентарь пока пуст.', '#cbd5e1');
             } else {
@@ -497,14 +503,14 @@ const RadialMenu = {
         }
 
         if (item.id === 'phone' || item.id === 'clothes' || item.id === 'anims' || item.id === 'faction_panel') {
-            this.close();
+            this.close(true);
             HudManager._addSystemMessage('[Система] Раздел «' + item.label + '» будет добавлен в следующем обновлении.', '#94a3b8');
             return;
         }
 
         if (item.id === 'interact_select') {
             if (BotManager.bots.length === 0) {
-                this.close();
+                this.close(true);
                 HudManager._addSystemMessage('[Система] Рядом никого нет. Создайте бота командой /bot', '#fca5a5');
                 return;
             }
@@ -518,7 +524,7 @@ const RadialMenu = {
         }
 
         if (item.id.startsWith('self_doc_')) {
-            this.close();
+            this.close(true);
             const docLabel = FactionData.getDocumentLabel(item.docId);
             this._sendDoEvent(docLabel + ' в кармане');
             this._sendRpAction('достал ' + docLabel.toLowerCase() + ' из кармана и осмотрел его');
@@ -526,13 +532,13 @@ const RadialMenu = {
         }
 
         if (item.id === 'handshake' && bot) {
-            this.close();
+            this.close(true);
             this._sendRpAction('пожал руку ' + bot.fullName);
             return;
         }
 
         if (item.id === 'kiss' && bot) {
-            this.close();
+            this.close(true);
             this._sendRpAction('поцеловал ' + bot.fullName);
             return;
         }
@@ -543,7 +549,7 @@ const RadialMenu = {
         }
 
         if (item.id.startsWith('give_doc_') && bot) {
-            this.close();
+            this.close(true);
             const docLabel = FactionData.getDocumentLabel(item.docId);
             this._sendDoEvent(docLabel + ' в кармане');
             this._sendRpAction('достал ' + docLabel.toLowerCase() + ' и показал ' + bot.fullName + ' из рук');
@@ -556,7 +562,7 @@ const RadialMenu = {
         }
 
         if (item.id === 'toggle_cuffs' && bot) {
-            this.close();
+            this.close(true);
             if (!bot.isCuffed) {
                 bot.isCuffed = true;
                 this._sendRpAction('сковал руки наручниками ' + bot.fullName);
@@ -569,7 +575,7 @@ const RadialMenu = {
         }
 
         if (item.id === 'toggle_escort' && bot) {
-            this.close();
+            this.close(true);
             if (!bot.isEscorted) {
                 bot.isEscorted = true;
                 this._sendRpAction('повел за собой ' + bot.fullName);
@@ -581,25 +587,19 @@ const RadialMenu = {
         }
 
         if (item.id === 'open_wanted' && bot) {
-            this.close();
-            this._openWantedModal(bot, false);
-            return;
-        }
-
-        if (item.id === 'open_database') {
-            this.close();
-            this._openDatabaseModal();
+            this.close(false);
+            this._openWantedModal(bot);
             return;
         }
 
         if (item.id === 'do_frisk' && bot) {
-            this.close();
+            this.close(false);
             this._openFriskModal(bot);
             return;
         }
 
         if (item.id === 'open_fine' && bot) {
-            this.close();
+            this.close(false);
             this._openFineModal(bot);
             return;
         }
@@ -610,14 +610,14 @@ const RadialMenu = {
         }
 
         if (item.id === 'view_citizen_docs' && bot) {
-            this.close();
+            this.close(false);
             this._sendRpAction('нашел в кармане у ' + bot.fullName + ' документы, достал и посмотрел');
             this._openCitizenDocsModal(bot);
             return;
         }
 
         if (item.id === 'revoke_license_modal' && bot) {
-            this.close();
+            this.close(false);
             this._openRevokeLicenseModal(bot);
             return;
         }
@@ -628,7 +628,7 @@ const RadialMenu = {
         }
 
         if (item.id === 'hr_invite_fire' && bot) {
-            this.close();
+            this.close(true);
             if (bot.factionId === this.playerMembership.factionId) {
                 bot.factionId = null;
                 bot.rank = 0;
@@ -649,7 +649,7 @@ const RadialMenu = {
         }
 
         if (item.id === 'hr_promote' && bot) {
-            this.close();
+            this.close(true);
             if (bot.rank < 10) {
                 bot.rank += 1;
                 const rName = FactionData.getRankName(bot.factionId, bot.rank);
@@ -661,7 +661,7 @@ const RadialMenu = {
         }
 
         if (item.id === 'hr_demote' && bot) {
-            this.close();
+            this.close(true);
             if (bot.rank > 1) {
                 bot.rank -= 1;
                 const rName = FactionData.getRankName(bot.factionId, bot.rank);
@@ -673,14 +673,14 @@ const RadialMenu = {
         }
 
         if (item.id === 'hr_warn' && bot) {
-            this.close();
+            this.close(true);
             bot.warnings = Math.min(3, bot.warnings + 1);
             this._sendRpAction('достал КПК и выдал письменный выговор сотруднику ' + bot.fullName + ' (' + bot.warnings + '/3)');
             return;
         }
 
         if (item.id === 'hr_unwarn' && bot) {
-            this.close();
+            this.close(true);
             if (bot.warnings > 0) {
                 bot.warnings -= 1;
                 this._sendRpAction('достал КПК и снял выговор сотруднику ' + bot.fullName + ' (' + bot.warnings + '/3)');
@@ -691,19 +691,19 @@ const RadialMenu = {
         }
 
         if (item.id === 'hr_skin' && bot) {
-            this.close();
+            this.close(false);
             this._openHrSkinModal(bot);
             return;
         }
 
         if (item.id === 'hr_tag' && bot) {
-            this.close();
+            this.close(false);
             this._openHrTagModal(bot);
             return;
         }
 
         if (item.id === 'hr_dept' && bot) {
-            this.close();
+            this.close(false);
             this._openHrDeptModal(bot);
             return;
         }
@@ -724,7 +724,7 @@ const RadialMenu = {
         this.activeModal.style.display = 'flex';
     },
 
-    _openWantedModal(bot, fromDatabase) {
+    _openWantedModal(bot) {
         const faction = FactionData.getFaction(this.playerMembership.factionId);
         const factionName = faction ? faction.name : 'Правительство';
 
@@ -745,13 +745,7 @@ const RadialMenu = {
             buttons
         ));
 
-        document.getElementById('vl-modal-cancel').onclick = () => {
-            if (fromDatabase) {
-                this._openDossierModal(bot);
-            } else {
-                this.closeModal();
-            }
-        };
+        document.getElementById('vl-modal-cancel').onclick = () => this.closeModal();
 
         document.getElementById('vl-modal-confirm').onclick = () => {
             const lvl = Math.max(0, Math.min(10, parseInt(document.getElementById('vl-wanted-lvl').value, 10) || 0));
@@ -761,93 +755,7 @@ const RadialMenu = {
             bot.wantedReason = lvl > 0 ? (reason || 'Не указана') : '';
 
             this._sendRpAction('достал КПК, авторизовался как сотрудник ' + factionName + ', внес изменения в базу данных, убрал КПК');
-
-            if (fromDatabase) {
-                this._openDatabaseModal();
-            } else {
-                this.closeModal();
-            }
-        };
-    },
-
-    _openDatabaseModal() {
-        const wantedList = BotManager.bots.filter((b) => b.wantedLevel > 0);
-        let listHtml = '';
-
-        if (wantedList.length === 0) {
-            listHtml = '<div style="padding:18px;text-align:center;color:#94a3b8;background:rgba(9,13,20,0.7);border-radius:8px;font-size:13px;">В базе данных сейчас нет разыскиваемых граждан.</div>';
-        } else {
-            listHtml = '<div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;">';
-            wantedList.forEach((b) => {
-                const statusText = b.online ? '<span style="color:#4ade80;">В сети</span>' : '<span style="color:#94a3b8;">Оффлайн</span>';
-                listHtml += '' +
-                    '<div data-bot-id="' + b.id + '" class="vl-db-row" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:8px;background:rgba(18,24,36,0.9);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">' +
-                    '  <div style="font-size:13.5px;font-weight:600;color:#f8fafc;">' + b.fullName + ' <span style="color:#64748b;font-weight:400;">[' + b.id + ']</span></div>' +
-                    '  <div style="font-size:12.5px;display:flex;gap:12px;align-items:center;">' +
-                    '    <span style="color:#ff4d5a;font-weight:700;">Розыск: ' + b.wantedLevel + '/10</span>' +
-                    '    <span>|</span>' +
-                    '    ' + statusText +
-                    '  </div>' +
-                    '</div>';
-            });
-            listHtml += '</div>';
-        }
-
-        const buttons = '<button id="vl-db-close" style="padding:8px 18px;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:rgba(30,41,59,0.85);color:#f8fafc;cursor:pointer;font-size:13px;">Закрыть</button>';
-
-        this._showModalHtml(this._buildCardHtml(
-            'База данных разыскиваемых',
-            'Нажмите на гражданина для открытия личного досье',
-            listHtml,
-            buttons
-        ));
-
-        document.getElementById('vl-db-close').onclick = () => this.closeModal();
-
-        const rows = this.activeModal.querySelectorAll('.vl-db-row');
-        rows.forEach((row) => {
-            row.onclick = () => {
-                const id = parseInt(row.getAttribute('data-bot-id'), 10);
-                const target = BotManager.getBotById(id);
-                if (target) {
-                    this._openDossierModal(target);
-                }
-            };
-        });
-    },
-
-    _openDossierModal(bot) {
-        const faction = FactionData.getFaction(this.playerMembership.factionId);
-        const factionName = faction ? faction.name : 'Правительство';
-        const statusLabel = bot.online ? 'В сети' : 'Оффлайн';
-
-        const body = '' +
-            '<div style="background:rgba(9,13,20,0.82);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:13px 15px;font-size:13.5px;line-height:1.75;">' +
-            '  <div><span style="color:#94a3b8;">Имя и Фамилия:</span> <strong>' + bot.fullName + ' [' + bot.id + ']</strong></div>' +
-            '  <div><span style="color:#94a3b8;">Возраст:</span> ' + bot.age + ' лет</div>' +
-            '  <div><span style="color:#94a3b8;">Статус:</span> <span style="color:' + (bot.online ? '#4ade80' : '#94a3b8') + ';">' + statusLabel + '</span></div>' +
-            '  <div><span style="color:#94a3b8;">Уровень розыска:</span> <span style="color:#ff4d5a;font-weight:700;">' + bot.wantedLevel + '/10</span></div>' +
-            '  <div><span style="color:#94a3b8;">Причина выдачи розыска:</span> ' + (bot.wantedReason || 'Не указана') + '</div>' +
-            '</div>';
-
-        const buttons = '' +
-            '<button id="vl-dos-back" style="padding:8px 14px;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:rgba(30,41,59,0.8);color:#cbd5e1;cursor:pointer;font-size:13px;">Назад</button>' +
-            '<button id="vl-dos-edit" style="padding:8px 16px;border-radius:7px;border:none;background:#2563eb;color:#ffffff;font-weight:600;cursor:pointer;font-size:13px;">Изменить</button>' +
-            '<button id="vl-dos-search" style="padding:8px 16px;border-radius:7px;border:none;background:#ea580c;color:#ffffff;font-weight:600;cursor:pointer;font-size:13px;">Поиск</button>';
-
-        this._showModalHtml(this._buildCardHtml(
-            'Личное досье гражданина',
-            'Федеральная база МВД и Правительства',
-            body,
-            buttons
-        ));
-
-        document.getElementById('vl-dos-back').onclick = () => this._openDatabaseModal();
-        document.getElementById('vl-dos-edit').onclick = () => this._openWantedModal(bot, true);
-        document.getElementById('vl-dos-search').onclick = () => {
             this.closeModal();
-            this._sendRpAction('достал КПК, авторизовался как сотрудник ' + factionName + ', отследил местоположение ' + bot.fullName + ' и убрал КПК');
-            this._sendDepartmentMsg('Преступник ' + bot.fullName + ' находится ' + bot.locationText + '.');
         };
     },
 
@@ -1005,6 +913,7 @@ const RadialMenu = {
             };
         }
     },
+
     _openHrSkinModal(bot) {
         const body = '' +
             '<label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:8px;">Выберите комплект служебной формы:</label>' +
