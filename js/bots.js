@@ -17,7 +17,7 @@ const BotManager = {
 
     _bindPointerTracker() {
         const attach = () => {
-            if (!Renderer || !Renderer.canvas) {
+            if (typeof Renderer === 'undefined' || !Renderer.canvas) {
                 setTimeout(attach, 30);
                 return;
             }
@@ -41,7 +41,9 @@ const BotManager = {
             firstName = parts[0] || 'Гражданин';
             lastName = parts[1] || 'Неизвестный';
         } else {
-            const pool = FactionData.namePool;
+            const pool = (typeof FactionData !== 'undefined' && FactionData.namePool)
+                ? FactionData.namePool
+                : [{ first: 'Иван', last: 'Сидоров' }];
             const pick = pool[Math.floor(Math.random() * pool.length)];
             firstName = pick.first;
             lastName = pick.last;
@@ -110,10 +112,13 @@ const BotManager = {
 
     _rollInitialPockets() {
         const roll = Math.random();
-        if (roll < 0.40) {
+        if (roll < 0.40 || typeof FactionData === 'undefined') {
             return [];
         }
-        const catalog = FactionData.contrabandCatalog;
+        const catalog = FactionData.contrabandCatalog || [];
+        if (catalog.length === 0) {
+            return [];
+        }
         const found = [];
         if (roll < 0.75) {
             const one = catalog[Math.floor(Math.random() * catalog.length)];
@@ -378,22 +383,39 @@ const BotManager = {
                 lastTime = now;
 
                 this.update(dt);
-                Renderer.elapsedTime += dt;
-                Renderer._updateParticles(dt);
+                if (typeof RadialMenu !== 'undefined' && RadialMenu._updateSystems) {
+                    RadialMenu._updateSystems(dt);
+                }
 
                 const ctx = Renderer.ctx;
+                if (!ctx) {
+                    return;
+                }
+
                 const w = GameConfig.viewport.width;
                 const h = GameConfig.viewport.height;
 
+                Renderer.elapsedTime += dt;
+                if (Renderer._updateParticles) {
+                    Renderer._updateParticles(dt);
+                }
+
                 ctx.clearRect(0, 0, w, h);
-                Renderer._renderSky(ctx);
+
+                if (Renderer._renderSky) {
+                    Renderer._renderSky(ctx);
+                }
 
                 if (Renderer._staticLayerCanvas) {
                     ctx.drawImage(Renderer._staticLayerCanvas, 0, 0);
                 }
 
-                Renderer._renderWetAsphaltReflections(ctx);
-                Renderer._drawLeftConesAndChains(ctx);
+                if (Renderer._renderWetAsphaltReflections) {
+                    Renderer._renderWetAsphaltReflections(ctx);
+                }
+                if (Renderer._drawLeftConesAndChains) {
+                    Renderer._drawLeftConesAndChains(ctx);
+                }
 
                 const renderQueue = [];
 
@@ -433,7 +455,16 @@ const BotManager = {
                 renderQueue.sort((a, b) => a.y - b.y);
                 renderQueue.forEach((item) => item.draw());
 
-                Renderer._renderWeatherOverlay(ctx);
+                if (Renderer._renderWeatherOverlay) {
+                    Renderer._renderWeatherOverlay(ctx);
+                }
+
+                if (typeof HudManager !== 'undefined' && HudManager.render) {
+                    HudManager.render(ctx, deltaTime);
+                }
+                if (typeof RadialMenu !== 'undefined' && RadialMenu.render) {
+                    RadialMenu.render(ctx);
+                }
             };
         };
         tryAttach();
