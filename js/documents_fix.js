@@ -7,15 +7,18 @@
 
         const fixStyle = document.createElement('style');
         fixStyle.textContent = '' +
-            '.vl-realbook-stage { position:relative; width:355px; height:460px; transform-style:preserve-3d; transition:transform 0.55s cubic-bezier(0.22,1,0.36,1), width 0.55s cubic-bezier(0.22,1,0.36,1), opacity 0.35s ease; transform:scale(0.68) rotateZ(-90deg); opacity:0; }' +
-            '.vl-realbook-stage.vl-rb-closed { transform:scale(0.92) rotateZ(-90deg); opacity:1; width:355px; }' +
-            '.vl-realbook-stage.vl-rb-open { transform:scale(1) rotateZ(0deg); opacity:1; width:710px; }' +
-            '.vl-realbook-stage.vl-rb-exit { transform:scale(0.62) rotateZ(-90deg); opacity:0; width:355px; }' +
+            '.vl-realbook-stage { position:relative; width:355px; height:460px; transform-style:preserve-3d; transition:transform 0.45s cubic-bezier(0.22,1,0.36,1), width 0.55s cubic-bezier(0.22,1,0.36,1), opacity 0.35s ease; transform:scale(0.76); opacity:0; }' +
+            '.vl-realbook-stage.vl-rb-closed { transform:scale(0.96); opacity:1; width:355px; }' +
+            '.vl-realbook-stage.vl-rb-closed:hover { transform:scale(0.99); }' +
+            '.vl-realbook-stage.vl-rb-open { transform:scale(1); opacity:1; width:710px; }' +
+            '.vl-realbook-stage.vl-rb-exit { transform:scale(0.72); opacity:0; width:355px; }' +
             '.vl-realbook-right-base { position:absolute; top:0; right:0; width:355px; height:100%; border-radius:0 10px 10px 0; overflow:hidden; box-shadow:0 28px 70px rgba(0,0,0,0.9); z-index:2; }' +
-            '.vl-realbook-leaf { position:absolute; top:0; right:0; width:355px; height:100%; transform-origin:left center; transform-style:preserve-3d; transition:transform 0.65s cubic-bezier(0.25,0.9,0.3,1); transform:rotateY(0deg); z-index:5; }' +
-            '.vl-realbook-leaf.vl-leaf-flipped { transform:rotateY(-180deg); }' +
+            '.vl-realbook-leaf { position:absolute; top:0; right:0; width:355px; height:100%; transform-origin:left center; transform-style:preserve-3d; transition:transform 0.62s cubic-bezier(0.25,0.9,0.3,1); transform:rotateY(0deg); z-index:5; cursor:pointer; }' +
+            '.vl-realbook-leaf.vl-leaf-flipped { transform:rotateY(-180deg); cursor:default; }' +
             '.vl-leaf-front { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:8px 10px 10px 8px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.88); }' +
-            '.vl-leaf-back { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; transform:rotateY(180deg); border-radius:10px 0 0 10px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.88); }';
+            '.vl-leaf-back { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; transform:rotateY(180deg); border-radius:10px 0 0 10px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.88); }' +
+            '.vl-work-pager-hidden { opacity:0; pointer-events:none; transition:opacity 0.25s ease; }' +
+            '.vl-work-pager-shown { opacity:1; pointer-events:auto; transition:opacity 0.25s ease; }';
         document.head.appendChild(fixStyle);
 
         const wrapBookHtml = (rawHtml, isCert) => {
@@ -53,16 +56,22 @@
             rightPage.style.borderBottom = '4px solid ' + borderCol;
             rightPage.style.borderLeft = '1px solid rgba(0,0,0,0.22)';
 
-            const pager = oldBook.querySelector('#vl-work-prev') ? oldBook.lastElementChild.outerHTML : '';
+            let pagerHtml = '';
+            if (oldBook.querySelector('#vl-work-prev')) {
+                const pagerEl = oldBook.lastElementChild;
+                pagerEl.id = 'vl-work-pager';
+                pagerEl.className = 'vl-work-pager-hidden';
+                pagerHtml = pagerEl.outerHTML;
+            }
 
             return '' +
                 '<div class="vl-realbook-stage" id="vl-active-realbook" style="' + hStyle + '">' +
                 '  <div class="vl-realbook-right-base">' + rightPage.outerHTML + '</div>' +
-                '  <div class="vl-realbook-leaf" id="vl-active-leaf">' +
-                '    <div class="vl-leaf-front">' + coverFace.innerHTML.replace(/^/, '<div style="' + coverFace.getAttribute('style') + ';width:100%;height:100%;border-radius:8px 10px 10px 8px;">') + '</div></div>' +
+                '  <div class="vl-realbook-leaf" id="vl-active-leaf" title="Нажмите ЛКМ, чтобы открыть">' +
+                '    <div class="vl-leaf-front"><div style="' + coverFace.getAttribute('style') + ';width:100%;height:100%;border-radius:8px 10px 10px 8px;">' + coverFace.innerHTML + '</div></div>' +
                 '    <div class="vl-leaf-back">' + leftPage.outerHTML + '</div>' +
                 '  </div>' +
-                pager +
+                pagerHtml +
                 '</div>';
         };
 
@@ -83,15 +92,26 @@
             origOpen(docType, bot);
             const rBook = document.getElementById('vl-active-realbook');
             const rLeaf = document.getElementById('vl-active-leaf');
+            const hint = DocumentsUI.container.querySelector('.vl-doc-hint');
+
             if (rBook && rLeaf) {
                 rBook.classList.add('vl-rb-closed');
-                setTimeout(() => {
-                    rBook.classList.remove('vl-rb-closed');
-                    rBook.classList.add('vl-rb-open');
-                    setTimeout(() => {
+                if (hint) {
+                    hint.textContent = 'Нажмите ЛКМ по обложке, чтобы открыть документ • ✕ или ESC — закрыть';
+                }
+
+                rLeaf.onclick = () => {
+                    if (!rLeaf.classList.contains('vl-leaf-flipped')) {
+                        rBook.classList.remove('vl-rb-closed');
+                        rBook.classList.add('vl-rb-open');
                         rLeaf.classList.add('vl-leaf-flipped');
-                    }, 300);
-                }, 40);
+                        const pager = document.getElementById('vl-work-pager');
+                        if (pager) pager.className = 'vl-work-pager-shown';
+                        if (hint) {
+                            hint.textContent = 'Нажмите ✕, ESC или кликните вне документа, чтобы закрыть';
+                        }
+                    }
+                };
             }
         };
 
@@ -101,8 +121,12 @@
             const rLeaf = document.getElementById('vl-active-leaf');
             if (rBook && rLeaf && DocumentsUI.isOpen) {
                 DocumentsUI.isOpen = false;
-                rLeaf.classList.remove('vl-leaf-flipped');
-                setTimeout(() => {
+                const wasFlipped = rLeaf.classList.contains('vl-leaf-flipped');
+                const pager = document.getElementById('vl-work-pager');
+                if (pager) pager.className = 'vl-work-pager-hidden';
+
+                if (wasFlipped) {
+                    rLeaf.classList.remove('vl-leaf-flipped');
                     rBook.classList.remove('vl-rb-open');
                     rBook.classList.add('vl-rb-closed');
                     setTimeout(() => {
@@ -112,8 +136,15 @@
                             DocumentsUI.container.style.display = 'none';
                             DocumentsUI.container.innerHTML = '';
                         }, 300);
-                    }, 340);
-                }, 420);
+                    }, 480);
+                } else {
+                    rBook.classList.add('vl-rb-exit');
+                    DocumentsUI.container.classList.remove('vl-visible');
+                    setTimeout(() => {
+                        DocumentsUI.container.style.display = 'none';
+                        DocumentsUI.container.innerHTML = '';
+                    }, 320);
+                }
                 return;
             }
             origClose();
@@ -128,6 +159,8 @@
             newBook.classList.add('vl-rb-open');
             const newLeaf = newBook.querySelector('#vl-active-leaf');
             if (newLeaf) newLeaf.classList.add('vl-leaf-flipped');
+            const pager = newBook.querySelector('#vl-work-pager');
+            if (pager) pager.className = 'vl-work-pager-shown';
             rBook.replaceWith(newBook);
             DocumentsUI._bindInteractiveElements();
         };
