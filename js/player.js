@@ -1124,3 +1124,12 @@ const PlayerManager = {
 window.addEventListener('DOMContentLoaded', () => {
     PlayerManager.init();
 });
+const _origDrawHumanoidScale = CharacterRenderer.drawHumanoid.bind(CharacterRenderer);
+CharacterRenderer.drawHumanoid = function (ctx, opts) {
+    const cloned = Object.assign({}, opts, { scale: (opts.scale || 1.48) * 1.45 });
+    _origDrawHumanoidScale(ctx, cloned);
+};
+window.addEventListener('mousedown', () => {
+    window.focus();
+}, true);
+
