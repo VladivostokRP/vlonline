@@ -8,12 +8,12 @@ const CharacterRenderer = {
         const speedNorm = opts.speedNorm || 0;
         const isCrouch = Boolean(opts.isCrouch);
         const isRunning = Boolean(opts.isRunning);
-        const scale = opts.scale || 1.0;
+        const scale = opts.scale || 1.48;
         const eq = opts.equipment || {};
         const skinColor = opts.skinColor || '#eab896';
         const skinShadow = opts.skinShadow || '#c68d68';
         const hairColor = opts.hairColor || '#2c1e16';
-        const hairHighlight = opts.hairHighlight || '#4a3525';
+        const hairHighlight = opts.hairHighlight || '#543b2a';
 
         ctx.save();
         ctx.translate(x, y);
@@ -63,9 +63,7 @@ const CharacterRenderer = {
 
         const drawLeg = (sideSign, swingOffset, liftAmount) => {
             const hipX = isProfile ? (facingSign * 1.5 + sideSign * 2.2) : (sideSign * 5.2);
-            const footX = isProfile
-                ? (hipX + swingOffset * facingSign)
-                : (hipX + sideSign * 0.6);
+            const footX = isProfile ? (hipX + swingOffset * facingSign) : (hipX + sideSign * 0.6);
             const footY = isProfile
                 ? (-2 - Math.max(0, liftAmount) * 4.5)
                 : (-2 + swingOffset * 0.48 - Math.max(0, liftAmount) * 3.5);
@@ -116,12 +114,8 @@ const CharacterRenderer = {
                 : (leanX + sideSign * 10.2);
             const shY = shoulderY + 2;
 
-            const handX = isProfile
-                ? (shX + swingVal * facingSign)
-                : (shX + sideSign * 1.8);
-            const handY = isProfile
-                ? (shY + 21 - Math.abs(swingVal) * 0.25)
-                : (shY + 21 + swingVal * 0.42);
+            const handX = isProfile ? (shX + swingVal * facingSign) : (shX + sideSign * 1.8);
+            const handY = isProfile ? (shY + 21 - Math.abs(swingVal) * 0.25) : (shY + 21 + swingVal * 0.42);
 
             const elbowX = (shX + handX) * 0.5 + (isProfile ? -facingSign * 1.8 : sideSign * 1.5);
             const elbowY = (shY + handY) * 0.5;
@@ -151,11 +145,8 @@ const CharacterRenderer = {
             ctx.stroke();
         };
 
-        if (isProfile && facingSign === 1) {
-            drawArm(-1, leftArmSwing, true);
-        } else if (isProfile && facingSign === -1) {
-            drawArm(1, rightArmSwing, true);
-        }
+        if (isProfile && facingSign === 1) drawArm(-1, leftArmSwing, true);
+        else if (isProfile && facingSign === -1) drawArm(1, rightArmSwing, true);
 
         if (isProfile && facingSign === 1) {
             drawLeg(-1, leftSwing, Math.sin(phase));
@@ -408,12 +399,56 @@ const CharacterRenderer = {
             drawArm(-1, leftArmSwing, false);
         }
 
+        if (opts.punchProgress && opts.punchProgress > 0) {
+            const p = Math.sin(opts.punchProgress * Math.PI);
+            const crouchDropPx = isCrouch ? 9 : 0;
+            const baseY = -48 + crouchDropPx;
+
+            let dx = 0;
+            let dy = 0;
+            if (dir === 'right' || dir === 'down_right' || dir === 'up_right') dx = 1;
+            else if (dir === 'left' || dir === 'down_left' || dir === 'up_left') dx = -1;
+            if (dir === 'down' || dir === 'down_left' || dir === 'down_right') dy = 0.7;
+            else if (dir === 'up' || dir === 'up_left' || dir === 'up_right') dy = -0.7;
+
+            const len = Math.hypot(dx, dy) || 1;
+            dx /= len;
+            dy /= len;
+
+            const reach = 12 + p * 26;
+            const shX = (opts.punchSide || 1) * 8;
+            const shY = baseY;
+            const fistX = shX + dx * reach;
+            const fistY = shY + dy * reach;
+
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = body2Spec.color || '#181a20';
+            ctx.lineWidth = 6.0;
+            ctx.beginPath();
+            ctx.moveTo(shX, shY);
+            ctx.lineTo(fistX, fistY);
+            ctx.stroke();
+
+            ctx.fillStyle = skinColor;
+            ctx.beginPath();
+            ctx.arc(fistX, fistY, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (p > 0.55) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, ' + ((p - 0.55) * 0.85).toFixed(2) + ')';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(fistX, fistY, 7.5, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
         ctx.restore();
     }
 };
 const PlayerManager = {
     x: 683,
-    y: 590,
+    y: 635,
     z: 0,
     vz: 0,
     dir: 'down',
@@ -422,6 +457,8 @@ const PlayerManager = {
     isCrouch: false,
     isRunning: false,
     showNick: true,
+    punchTimer: 0,
+    punchArmSide: 1,
     _initialized: false,
 
     keys: {
@@ -447,46 +484,63 @@ const PlayerManager = {
         if (this._initialized) return;
         this._initialized = true;
         this._bindControls();
-        this._patchHudVitals();
-        this._patchBotAndSceneRender();
+        this._hookAll();
     },
 
-    _isInputBlocked() {
-        if (typeof HudManager !== 'undefined' && HudManager.isChatOpen) return true;
+    _isInputFocused() {
+        const el = document.activeElement;
+        if (!el) return false;
+        const tag = el.tagName.toLowerCase();
+        return (tag === 'input' || tag === 'textarea');
+    },
+
+    _isModalBlocking() {
+        if (this._isInputFocused()) return true;
         if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || RadialMenu.activeModal)) return true;
         if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
         if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
         if (typeof InventoryManager !== 'undefined' && InventoryManager.isOpen) return true;
         if (typeof ClothingMenu !== 'undefined' && ClothingMenu.isOpen) return true;
-        if (typeof PhoneManager !== 'undefined' && PhoneManager.isOpen && PhoneManager.activeApp === 'gd') return true;
         return false;
     },
 
     _bindControls() {
         window.addEventListener('keydown', (e) => {
-            if (this._isInputBlocked()) return;
+            if (this._isModalBlocking()) return;
 
-            if (e.code === 'KeyW' || e.key === 'ArrowUp') this.keys.up = true;
-            if (e.code === 'KeyS' || e.key === 'ArrowDown') this.keys.down = true;
-            if (e.code === 'KeyA' || e.key === 'ArrowLeft') this.keys.left = true;
-            if (e.code === 'KeyD' || e.key === 'ArrowRight') this.keys.right = true;
-            if (e.key === 'Shift') this.keys.crouch = true;
-            if (e.key === 'Control') this.keys.sprint = true;
+            const code = e.code;
+            const k = (e.key || '').toLowerCase();
+            let handled = false;
 
-            if (e.code === 'Space') {
-                e.preventDefault();
+            if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') { this.keys.up = true; handled = true; }
+            if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') { this.keys.down = true; handled = true; }
+            if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') { this.keys.left = true; handled = true; }
+            if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') { this.keys.right = true; handled = true; }
+            if (e.key === 'Shift') { this.keys.crouch = true; handled = true; }
+            if (e.key === 'Control') { this.keys.sprint = true; handled = true; }
+
+            if (code === 'Space') {
+                handled = true;
                 this.jump();
             }
-        });
+
+            if (handled) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        }, true);
 
         window.addEventListener('keyup', (e) => {
-            if (e.code === 'KeyW' || e.key === 'ArrowUp') this.keys.up = false;
-            if (e.code === 'KeyS' || e.key === 'ArrowDown') this.keys.down = false;
-            if (e.code === 'KeyA' || e.key === 'ArrowLeft') this.keys.left = false;
-            if (e.code === 'KeyD' || e.key === 'ArrowRight') this.keys.right = false;
+            const code = e.code;
+            const k = (e.key || '').toLowerCase();
+
+            if (code === 'KeyW' || k === 'w' || k === 'ц' || e.key === 'ArrowUp') this.keys.up = false;
+            if (code === 'KeyS' || k === 's' || k === 'ы' || e.key === 'ArrowDown') this.keys.down = false;
+            if (code === 'KeyA' || k === 'a' || k === 'ф' || e.key === 'ArrowLeft') this.keys.left = false;
+            if (code === 'KeyD' || k === 'd' || k === 'в' || e.key === 'ArrowRight') this.keys.right = false;
             if (e.key === 'Shift') this.keys.crouch = false;
             if (e.key === 'Control') this.keys.sprint = false;
-        });
+        }, true);
 
         window.addEventListener('blur', () => {
             this.keys.up = false;
@@ -496,48 +550,114 @@ const PlayerManager = {
             this.keys.crouch = false;
             this.keys.sprint = false;
         });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !this._isModalBlocking()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                this.triggerPunch();
+            }
+        }, true);
     },
 
     jump() {
         if (this.z > 0.5) return;
-        const stamina = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
+        const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
             ? HudManager.playerState.stamina
             : 100;
-        if (stamina < 8) return;
+        if (st < 8) return;
 
-        this.vz = 7.4;
+        this.vz = 7.6;
         if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
-            HudManager.setStamina(stamina - 8);
+            HudManager.setStamina(st - 8);
         }
     },
 
-    _checkCollision(nx, ny, currentZ) {
-        if (nx < 36 || nx > 1330 || ny < 292 || ny > 742) return true;
+    triggerPunch() {
+        if (this.punchTimer > 0) return;
+        const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
+            ? HudManager.playerState.stamina
+            : 100;
+        if (st < 4) return;
+
+        this.punchTimer = 0.28;
+        this.punchArmSide = (this.punchArmSide === 1) ? -1 : 1;
+        if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
+            HudManager.setStamina(st - 4);
+        }
+
+        const dirOffsets = {
+            down: { dx: 0, dy: 34 },
+            up: { dx: 0, dy: -34 },
+            left: { dx: -38, dy: 0 },
+            right: { dx: 38, dy: 0 },
+            down_left: { dx: -28, dy: 24 },
+            down_right: { dx: 28, dy: 24 },
+            up_left: { dx: -28, dy: -24 },
+            up_right: { dx: 28, dy: -24 }
+        };
+        const off = dirOffsets[this.dir] || { dx: 0, dy: 34 };
+        const hitX = this.x + off.dx;
+        const hitY = this.y + off.dy;
+
+        if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
+            let targetBot = null;
+            let bestDist = 54;
+            for (let i = 0; i < BotManager.bots.length; i++) {
+                const b = BotManager.bots[i];
+                if (b.isDead) continue;
+                const d = Math.hypot(b.x - hitX, b.y - hitY);
+                if (d < bestDist) {
+                    bestDist = d;
+                    targetBot = b;
+                }
+            }
+
+            if (targetBot) {
+                if (typeof targetBot.hp !== 'number') targetBot.hp = 100;
+                const dmg = 18 + Math.floor(Math.random() * 8);
+                targetBot.hp = Math.max(0, targetBot.hp - dmg);
+                targetBot.hitFlash = 0.35;
+                targetBot.lastDmgText = '-' + dmg + ' HP';
+                targetBot.x += off.dx * 0.22;
+                targetBot.y += off.dy * 0.22;
+
+                if (targetBot.hp <= 0) {
+                    targetBot.isDead = true;
+                    if (typeof HudManager !== 'undefined') {
+                        HudManager._addSystemMessage('* ' + HudManager.playerState.name + ' нанёс решающий удар гражданину ' + targetBot.fullName + ' (0 HP)', '#f87171');
+                    }
+                }
+            }
+        }
+    },
+
+    _checkCollision(nx, ny, z) {
+        if (nx < 45 || nx > 1320 || ny < 295 || ny > 745) return true;
 
         const fdx = nx - 683;
-        const fdy = (ny - 472) * 1.48;
-        const distFountain = Math.hypot(fdx, fdy);
-        if (distFountain < 138 && currentZ < 24) {
-            return true;
-        }
+        const fdy = (ny - 488) * 1.55;
+        if (Math.hypot(fdx, fdy) < 92 && z < 24) return true;
 
         if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles)) {
             for (let i = 0; i < VehicleManager.vehicles.length; i++) {
                 const v = VehicleManager.vehicles[i];
                 const halfW = (v.width || 135) * 0.42;
                 const halfH = (v.height || 54) * 0.34;
-                if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && currentZ < 28) {
+                if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && z < 28) {
                     return true;
                 }
             }
         }
-
         return false;
     },
 
     update(dt) {
-        const blocked = this._isInputBlocked();
-        if (blocked) {
+        if (this.punchTimer > 0) {
+            this.punchTimer = Math.max(0, this.punchTimer - dt);
+        }
+
+        if (this._isModalBlocking()) {
             this.keys.up = false;
             this.keys.down = false;
             this.keys.left = false;
@@ -579,9 +699,9 @@ const PlayerManager = {
 
         this.isRunning = moving && this.keys.sprint && !this.isCrouch && curStamina > 2;
 
-        let moveSpeed = 128;
-        if (this.isCrouch) moveSpeed = 62;
-        else if (this.isRunning) moveSpeed = 225;
+        let moveSpeed = 175;
+        if (this.isCrouch) moveSpeed = 85;
+        else if (this.isRunning) moveSpeed = 290;
 
         if (moving) {
             const stepX = vx * moveSpeed * dt;
@@ -689,6 +809,8 @@ const PlayerManager = {
 
     drawPlayer(ctx) {
         const eq = this.getActiveRenderEquipment();
+        const punchProgress = this.punchTimer > 0 ? (1 - this.punchTimer / 0.28) : 0;
+
         CharacterRenderer.drawHumanoid(ctx, {
             x: this.x,
             y: this.y,
@@ -698,7 +820,9 @@ const PlayerManager = {
             speedNorm: this.speedNorm,
             isCrouch: this.isCrouch,
             isRunning: this.isRunning,
-            scale: 1.04,
+            punchProgress: punchProgress,
+            punchSide: this.punchArmSide,
+            scale: 1.48,
             equipment: eq,
             skinColor: '#eab896',
             skinShadow: '#c68d68',
@@ -707,93 +831,28 @@ const PlayerManager = {
         });
 
         if (this.showNick && typeof HudManager !== 'undefined') {
-            const topY = this.y - this.z - (this.isCrouch ? 74 : 83);
+            const topY = this.y - this.z - (this.isCrouch ? 102 : 116);
             ctx.save();
-            ctx.font = '700 12.5px "Segoe UI", Arial, sans-serif';
+            ctx.font = '700 13.5px "Segoe UI", Arial, sans-serif';
             ctx.textAlign = 'center';
             const nick = HudManager.playerState.name + ' [1]';
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
             ctx.fillText(nick, this.x + 1, topY + 1);
             ctx.fillStyle = '#ffffff';
             ctx.fillText(nick, this.x, topY);
             ctx.restore();
         }
     },
-    punchTimer: 0,
-    punchArmSide: 1,
 
-    triggerPunch() {
-        if (this.punchTimer > 0) return;
-        const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
-            ? HudManager.playerState.stamina
-            : 100;
-        if (st < 4) return;
-
-        this.punchTimer = 0.28;
-        this.punchArmSide = (this.punchArmSide === 1) ? -1 : 1;
-        if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
-            HudManager.setStamina(st - 4);
-        }
-
-        const dirOffsets = {
-            down: { dx: 0, dy: 28 },
-            up: { dx: 0, dy: -28 },
-            left: { dx: -32, dy: 0 },
-            right: { dx: 32, dy: 0 },
-            down_left: { dx: -24, dy: 20 },
-            down_right: { dx: 24, dy: 20 },
-            up_left: { dx: -24, dy: -20 },
-            up_right: { dx: 24, dy: -20 }
-        };
-        const off = dirOffsets[this.dir] || { dx: 0, dy: 28 };
-        const hitX = this.x + off.dx;
-        const hitY = this.y + off.dy;
-
-        if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
-            let targetBot = null;
-            let bestDist = 46;
-            for (let i = 0; i < BotManager.bots.length; i++) {
-                const b = BotManager.bots[i];
-                if (b.isDead) continue;
-                const d = Math.hypot(b.x - hitX, b.y - hitY);
-                if (d < bestDist) {
-                    bestDist = d;
-                    targetBot = b;
-                }
-            }
-
-            if (targetBot) {
-                if (typeof targetBot.hp !== 'number') targetBot.hp = 100;
-                const dmg = 18 + Math.floor(Math.random() * 8);
-                targetBot.hp = Math.max(0, targetBot.hp - dmg);
-                targetBot.hitFlash = 0.35;
-                targetBot.lastDmgText = '-' + dmg + ' HP';
-                targetBot.x += off.dx * 0.22;
-                targetBot.y += off.dy * 0.22;
-
-                if (targetBot.hp <= 0) {
-                    targetBot.isDead = true;
-                    if (typeof HudManager !== 'undefined') {
-                        HudManager._addSystemMessage('* ' + HudManager.playerState.name + ' нанёс решающий удар гражданину ' + targetBot.fullName + ' (0 HP)', '#f87171');
-                    }
-                }
-            }
-        }
-    },
-
-    _patchHudVitals() {
-        const attachHud = () => {
-            if (typeof HudManager === 'undefined' || !HudManager.playerState) {
-                setTimeout(attachHud, 30);
+    _hookAll() {
+        const waitReady = () => {
+            if (typeof Renderer === 'undefined' || typeof HudManager === 'undefined' || typeof Game === 'undefined') {
+                setTimeout(waitReady, 20);
                 return;
             }
 
-            if (typeof HudManager.playerState.hunger !== 'number') {
-                HudManager.playerState.hunger = 100;
-            }
-            if (typeof HudManager.playerState.stamina !== 'number') {
-                HudManager.playerState.stamina = 100;
-            }
+            if (typeof HudManager.playerState.hunger !== 'number') HudManager.playerState.hunger = 100;
+            if (typeof HudManager.playerState.stamina !== 'number') HudManager.playerState.stamina = 100;
 
             HudManager.setHunger = function (val) {
                 this.playerState.hunger = Math.max(0, Math.min(100, val));
@@ -802,17 +861,173 @@ const PlayerManager = {
                 this.playerState.stamina = Math.max(0, Math.min(100, val));
             };
 
-            const origDrawVitals = HudManager._drawTopRightVitals.bind(HudManager);
-            HudManager._drawTopRightVitals = function (ctx) {
-                origDrawVitals(ctx);
+            if (typeof BotManager !== 'undefined') {
+                const origSpawn = BotManager.spawnBot.bind(BotManager);
+                BotManager.spawnBot = function (customName) {
+                    const bot = origSpawn(customName);
+                    bot.hp = 100;
+                    bot.isDead = false;
+                    bot.hitFlash = 0;
+                    bot.lastDmgText = '';
+                    const seed = bot.id || 101;
+                    const hairPalettes = [
+                        { main: '#1c1917', hi: '#44403c' },
+                        { main: '#3f2305', hi: '#713f12' },
+                        { main: '#292524', hi: '#57534e' },
+                        { main: '#78350f', hi: '#b45309' }
+                    ];
+                    const topPalettes = [
+                        { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
+                        { color: '#374151', shade: '#1f2937', style: 'hoodie', hood: true },
+                        { color: '#7f1d1d', shade: '#450a0a', style: 'hoodie', hood: true },
+                        { color: '#1e3a8a', shade: '#172554', style: 'suit', hood: false, tieColor: '#dc2626' },
+                        { color: '#e2e8f0', shade: '#94a3b8', style: 'tshirt', hood: false }
+                    ];
+                    const legsPalettes = [
+                        { color: '#111827', shade: '#030712', style: 'jeans' },
+                        { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
+                        { color: '#27272a', shade: '#18181b', style: 'pants' }
+                    ];
+                    bot.visualStyle = {
+                        hair: hairPalettes[seed % hairPalettes.length],
+                        top: topPalettes[seed % topPalettes.length],
+                        legs: legsPalettes[seed % legsPalettes.length],
+                        hasCap: (seed % 4 === 0),
+                        hasGlasses: (seed % 5 === 0)
+                    };
+                    return bot;
+                };
+
+                BotManager.drawSingleBot = function (ctx, bot) {
+                    if (typeof bot.hp !== 'number') bot.hp = 100;
+                    if (bot.hitFlash > 0) bot.hitFlash = Math.max(0, bot.hitFlash - 0.02);
+
+                    const isSelected = (bot.id === this.selectedBotId);
+                    let eq = null;
+                    if (bot.factionId) {
+                        eq = PlayerManager.buildFactionUniformEquipment(bot.factionId, bot.uniformId || 'default');
+                    } else {
+                        const vs = bot.visualStyle || {
+                            hair: { main: '#292524', hi: '#57534e' },
+                            top: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
+                            legs: { color: '#111827', shade: '#030712', style: 'jeans' }
+                        };
+                        eq = {
+                            head_1: vs.hasCap ? { color: '#18181b', style: 'cap' } : null,
+                            head_2: vs.hasGlasses ? { style: 'glasses' } : null,
+                            body_1: { color: '#f1f5f9', style: 'tshirt' },
+                            body_2: vs.top,
+                            body_3: null,
+                            legs: vs.legs,
+                            shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' }
+                        };
+                    }
+
+                    if (isSelected) {
+                        ctx.save();
+                        ctx.strokeStyle = '#38bdf8';
+                        ctx.lineWidth = 2.6;
+                        ctx.beginPath();
+                        ctx.ellipse(bot.x, bot.y + 3, 28, 11, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    if (bot.isDead) {
+                        ctx.save();
+                        ctx.translate(bot.x, bot.y);
+                        ctx.rotate(Math.PI * 0.5);
+                        CharacterRenderer.drawHumanoid(ctx, {
+                            x: 0,
+                            y: 0,
+                            z: 0,
+                            dir: 'right',
+                            phase: 0,
+                            speedNorm: 0,
+                            scale: 1.44,
+                            equipment: eq
+                        });
+                        ctx.restore();
+                    } else {
+                        const hair = (bot.visualStyle && bot.visualStyle.hair) ? bot.visualStyle.hair : { main: '#292524', hi: '#57534e' };
+                        CharacterRenderer.drawHumanoid(ctx, {
+                            x: bot.x,
+                            y: bot.y,
+                            z: 0,
+                            dir: bot.dir || 'down',
+                            phase: bot.animPhase || 0,
+                            speedNorm: bot.state === 'walk' ? 0.85 : 0,
+                            scale: 1.44,
+                            equipment: eq,
+                            hairColor: hair.main,
+                            hairHighlight: hair.hi
+                        });
+                    }
+
+                    const topY = bot.isDead ? (bot.y - 30) : (bot.y - 114);
+                    ctx.save();
+                    ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
+                    ctx.textAlign = 'center';
+
+                    let label = bot.fullName + ' [' + bot.id + ']';
+                    if (bot.isDead) label += ' (Без сознания)';
+                    else if (bot.factionId && typeof FactionData !== 'undefined') {
+                        const f = FactionData.getFaction(bot.factionId);
+                        if (f) label = (bot.tag ? '[' + bot.tag + '] ' : '') + label + ' • ' + f.shortName;
+                    }
+
+                    ctx.fillStyle = 'rgba(0,0,0,0.78)';
+                    ctx.fillText(label, bot.x + 1, topY + 1);
+                    ctx.fillStyle = bot.isDead ? '#f87171' : (isSelected ? '#38bdf8' : '#e2e8f0');
+                    ctx.fillText(label, bot.x, topY);
+
+                    if (bot.hp < 100 && !bot.isDead) {
+                        const barW = 54;
+                        ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                        ctx.fillRect(bot.x - barW * 0.5, topY - 14, barW, 6);
+                        ctx.fillStyle = bot.hp > 40 ? '#22c55e' : '#ef4444';
+                        ctx.fillRect(bot.x - barW * 0.5 + 1, topY - 13, (barW - 2) * (bot.hp / 100), 4);
+                    }
+
+                    if (bot.hitFlash > 0 && bot.lastDmgText) {
+                        ctx.fillStyle = '#fca5a5';
+                        ctx.font = '800 13px "Segoe UI", Arial, sans-serif';
+                        ctx.fillText(bot.lastDmgText, bot.x, topY - 22);
+                    }
+                    ctx.restore();
+                };
+            }
+
+            const origUpdate = Game.update.bind(Game);
+            Game.update = function (deltaTime) {
+                origUpdate(deltaTime);
+                const dt = Math.max(0.001, Math.min((deltaTime || 16) / 1000, 0.05));
+                PlayerManager.update(dt);
+            };
+
+            const origRender = Renderer.render.bind(Renderer);
+            Renderer.render = function (deltaTime) {
+                origRender(deltaTime);
+                const ctx = this.ctx;
+                if (!ctx) return;
+
+                PlayerManager.drawPlayer(ctx);
 
                 const radius = 21;
-                const baseY = 58;
-                const hungerX = 1136;
-                const staminaX = 1084;
+                const colX = 1198;
+                const hungerY = 126;
+                const staminaY = 182;
 
-                const drawGauge = (cx, cy, pct, colorHex, kind) => {
+                const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
                     ctx.save();
+                    ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                    ctx.fillText(String(pct), cx - radius - 8, cy + 1);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(String(pct), cx - radius - 9, cy);
+
                     ctx.beginPath();
                     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
                     ctx.fillStyle = 'rgba(10, 12, 16, 0.86)';
@@ -834,7 +1049,6 @@ const PlayerManager = {
                     }
 
                     ctx.fillStyle = '#ffffff';
-                    ctx.strokeStyle = '#ffffff';
                     if (kind === 'hunger') {
                         ctx.beginPath();
                         ctx.arc(cx, cy - 1, 7, Math.PI, 0);
@@ -855,386 +1069,56 @@ const PlayerManager = {
                     ctx.restore();
                 };
 
-                drawGauge(hungerX, baseY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
-                drawGauge(staminaX, baseY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
-            };
-        };
-        attachHud();
-    },
-
-    _patchBotAndSceneRender() {
-        const attachRender = () => {
-            if (typeof BotManager === 'undefined' || typeof Renderer === 'undefined') {
-                setTimeout(attachRender, 30);
-                return;
-            }
-
-            const origSpawn = BotManager.spawnBot.bind(BotManager);
-            BotManager.spawnBot = function (customName) {
-                const bot = origSpawn(customName);
-                bot.hp = 100;
-                bot.isDead = false;
-                bot.hitFlash = 0;
-                bot.lastDmgText = '';
-                const seed = bot.id || 101;
-                const hairPalettes = [
-                    { main: '#1c1917', hi: '#44403c' },
-                    { main: '#3f2305', hi: '#713f12' },
-                    { main: '#292524', hi: '#57534e' },
-                    { main: '#78350f', hi: '#b45309' }
-                ];
-                const topPalettes = [
-                    { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
-                    { color: '#374151', shade: '#1f2937', style: 'hoodie', hood: true },
-                    { color: '#7f1d1d', shade: '#450a0a', style: 'hoodie', hood: true },
-                    { color: '#1e3a8a', shade: '#172554', style: 'suit', hood: false, tieColor: '#dc2626' },
-                    { color: '#e2e8f0', shade: '#94a3b8', style: 'tshirt', hood: false }
-                ];
-                const legsPalettes = [
-                    { color: '#111827', shade: '#030712', style: 'jeans' },
-                    { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
-                    { color: '#27272a', shade: '#18181b', style: 'pants' }
-                ];
-                bot.visualStyle = {
-                    hair: hairPalettes[seed % hairPalettes.length],
-                    top: topPalettes[seed % topPalettes.length],
-                    legs: legsPalettes[seed % legsPalettes.length],
-                    hasCap: (seed % 4 === 0),
-                    hasGlasses: (seed % 5 === 0)
-                };
-                return bot;
+                drawGaugeWithNum(colX, hungerY, Math.round(HudManager.playerState.hunger), '#f59e0b', 'hunger');
+                drawGaugeWithNum(colX, staminaY, Math.round(HudManager.playerState.stamina), '#38bdf8', 'stamina');
             };
 
-            BotManager.drawSingleBot = function (ctx, bot) {
-                if (typeof bot.hp !== 'number') bot.hp = 100;
-                if (bot.hitFlash > 0) bot.hitFlash = Math.max(0, bot.hitFlash - 0.02);
+            if (HudManager._handleSlashCommand) {
+                const prevSlash = HudManager._handleSlashCommand.bind(HudManager);
+                HudManager._handleSlashCommand = function (rawCommand) {
+                    const parts = rawCommand.trim().split(/\s+/);
+                    const cmd = parts[0].toLowerCase();
 
-                const isSelected = (bot.id === this.selectedBotId);
-                let eq = null;
-                if (bot.factionId) {
-                    eq = PlayerManager.buildFactionUniformEquipment(bot.factionId, bot.uniformId || 'default');
-                } else {
-                    const vs = bot.visualStyle || {
-                        hair: { main: '#292524', hi: '#57534e' },
-                        top: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
-                        legs: { color: '#111827', shade: '#030712', style: 'jeans' }
-                    };
-                    eq = {
-                        head_1: vs.hasCap ? { color: '#18181b', style: 'cap' } : null,
-                        head_2: vs.hasGlasses ? { style: 'glasses' } : null,
-                        body_1: { color: '#f1f5f9', style: 'tshirt' },
-                        body_2: vs.top,
-                        body_3: null,
-                        legs: vs.legs,
-                        shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' }
-                    };
-                }
-
-                if (isSelected) {
-                    ctx.save();
-                    ctx.strokeStyle = '#38bdf8';
-                    ctx.lineWidth = 2.2;
-                    ctx.beginPath();
-                    ctx.ellipse(bot.x, bot.y + 2, 22, 8.5, 0, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                if (bot.isDead) {
-                    ctx.save();
-                    ctx.translate(bot.x, bot.y);
-                    ctx.rotate(Math.PI * 0.5);
-                    CharacterRenderer.drawHumanoid(ctx, {
-                        x: 0,
-                        y: 0,
-                        z: 0,
-                        dir: 'right',
-                        phase: 0,
-                        speedNorm: 0,
-                        scale: 1.0,
-                        equipment: eq
-                    });
-                    ctx.restore();
-                } else {
-                    const hair = (bot.visualStyle && bot.visualStyle.hair) ? bot.visualStyle.hair : { main: '#292524', hi: '#57534e' };
-                    CharacterRenderer.drawHumanoid(ctx, {
-                        x: bot.x,
-                        y: bot.y,
-                        z: 0,
-                        dir: bot.dir || 'down',
-                        phase: bot.animPhase || 0,
-                        speedNorm: bot.state === 'walk' ? 0.85 : 0,
-                        scale: 1.0,
-                        equipment: eq,
-                        hairColor: hair.main,
-                        hairHighlight: hair.hi
-                    });
-                }
-
-                const topY = bot.isDead ? (bot.y - 24) : (bot.y - 83);
-                ctx.save();
-                ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
-                ctx.textAlign = 'center';
-
-                let label = bot.fullName + ' [' + bot.id + ']';
-                if (bot.isDead) label += ' (Без сознания)';
-                else if (bot.factionId && typeof FactionData !== 'undefined') {
-                    const f = FactionData.getFaction(bot.factionId);
-                    if (f) label = (bot.tag ? '[' + bot.tag + '] ' : '') + label + ' • ' + f.shortName;
-                }
-
-                ctx.fillStyle = 'rgba(0,0,0,0.75)';
-                ctx.fillText(label, bot.x + 1, topY + 1);
-                ctx.fillStyle = bot.isDead ? '#f87171' : (isSelected ? '#38bdf8' : '#e2e8f0');
-                ctx.fillText(label, bot.x, topY);
-
-                if (bot.hp < 100 && !bot.isDead) {
-                    const barW = 46;
-                    ctx.fillStyle = 'rgba(0,0,0,0.75)';
-                    ctx.fillRect(bot.x - barW * 0.5, topY - 12, barW, 5);
-                    ctx.fillStyle = bot.hp > 40 ? '#22c55e' : '#ef4444';
-                    ctx.fillRect(bot.x - barW * 0.5 + 1, topY - 11, (barW - 2) * (bot.hp / 100), 3);
-                }
-
-                if (bot.hitFlash > 0 && bot.lastDmgText) {
-                    ctx.fillStyle = '#fca5a5';
-                    ctx.font = '800 12px "Segoe UI", Arial, sans-serif';
-                    ctx.fillText(bot.lastDmgText, bot.x, topY - 18);
-                }
-
-                ctx.restore();
-            };
-
-            BotManager.drawAll = function () {};
-        };
-        attachRender();
-    },
-    _hookMainLoopAndCanvas() {
-        const attachLoop = () => {
-            if (typeof Renderer === 'undefined' || !Renderer.ctx || typeof Game === 'undefined') {
-                setTimeout(attachLoop, 30);
-                return;
-            }
-
-            const canvas = document.getElementById('gameCanvas');
-            if (canvas) {
-                canvas.addEventListener('mousedown', (e) => {
-                    if (e.button === 0 && !this._isInputBlocked()) {
-                        this.triggerPunch();
-                    }
-                });
-            }
-
-            const origDrawHumanoid = CharacterRenderer.drawHumanoid.bind(CharacterRenderer);
-            CharacterRenderer.drawHumanoid = function (ctx, opts) {
-                origDrawHumanoid(ctx, opts);
-
-                if (opts.punchProgress && opts.punchProgress > 0) {
-                    const p = Math.sin(opts.punchProgress * Math.PI);
-                    const dir = opts.dir || 'down';
-                    const crouchDrop = opts.isCrouch ? 9 : 0;
-                    const baseY = opts.y - (opts.z || 0) - 48 + crouchDrop;
-                    const skinColor = opts.skinColor || '#eab896';
-                    const sleeveColor = (opts.equipment && opts.equipment.body_2) ? opts.equipment.body_2.color : '#181a20';
-
-                    let dx = 0;
-                    let dy = 0;
-                    if (dir === 'right' || dir === 'down_right' || dir === 'up_right') dx = 1;
-                    else if (dir === 'left' || dir === 'down_left' || dir === 'up_left') dx = -1;
-                    if (dir === 'down' || dir === 'down_left' || dir === 'down_right') dy = 0.7;
-                    else if (dir === 'up' || dir === 'up_left' || dir === 'up_right') dy = -0.7;
-
-                    const len = Math.hypot(dx, dy) || 1;
-                    dx /= len;
-                    dy /= len;
-
-                    const reach = 10 + p * 22;
-                    const shX = opts.x + (opts.punchSide || 1) * 7;
-                    const shY = baseY;
-                    const fistX = shX + dx * reach;
-                    const fistY = shY + dy * reach;
-
-                    ctx.save();
-                    ctx.lineCap = 'round';
-                    ctx.strokeStyle = sleeveColor;
-                    ctx.lineWidth = 5.8;
-                    ctx.beginPath();
-                    ctx.moveTo(shX, shY);
-                    ctx.lineTo(fistX, fistY);
-                    ctx.stroke();
-
-                    ctx.fillStyle = skinColor;
-                    ctx.beginPath();
-                    ctx.arc(fistX, fistY, 3.4, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    if (p > 0.55) {
-                        ctx.strokeStyle = 'rgba(255, 255, 255, ' + ((p - 0.55) * 0.85).toFixed(2) + ')';
-                        ctx.lineWidth = 1.6;
-                        ctx.beginPath();
-                        ctx.arc(fistX, fistY, 6.5, 0, Math.PI * 2);
-                        ctx.stroke();
-                    }
-                    ctx.restore();
-                }
-            };
-
-            const origDrawPlayer = this.drawPlayer.bind(this);
-            this.drawPlayer = function (ctx) {
-                const eq = this.getActiveRenderEquipment();
-                const punchProgress = this.punchTimer > 0 ? (1 - this.punchTimer / 0.28) : 0;
-
-                CharacterRenderer.drawHumanoid(ctx, {
-                    x: this.x,
-                    y: this.y,
-                    z: this.z,
-                    dir: this.dir,
-                    phase: this.phase,
-                    speedNorm: this.speedNorm,
-                    isCrouch: this.isCrouch,
-                    isRunning: this.isRunning,
-                    punchProgress: punchProgress,
-                    punchSide: this.punchArmSide,
-                    scale: 1.04,
-                    equipment: eq,
-                    skinColor: '#eab896',
-                    skinShadow: '#c68d68',
-                    hairColor: '#2c1e16',
-                    hairHighlight: '#543b2a'
-                });
-
-                if (this.showNick && typeof HudManager !== 'undefined') {
-                    const topY = this.y - this.z - (this.isCrouch ? 74 : 83);
-                    ctx.save();
-                    ctx.font = '700 12.5px "Segoe UI", Arial, sans-serif';
-                    ctx.textAlign = 'center';
-                    const nick = HudManager.playerState.name + ' [1]';
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-                    ctx.fillText(nick, this.x + 1, topY + 1);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillText(nick, this.x, topY);
-                    ctx.restore();
-                }
-            };
-
-            if (typeof VehicleManager !== 'undefined') {
-                VehicleManager.drawAll = function () {};
-            }
-
-            const origRenderFrame = Renderer.renderFrame.bind(Renderer);
-            Renderer.renderFrame = function () {
-                origRenderFrame();
-
-                const ctx = this.ctx;
-                const drawQueue = [];
-
-                drawQueue.push({
-                    y: PlayerManager.y,
-                    render: () => PlayerManager.drawPlayer(ctx)
-                });
-
-                if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
-                    for (let i = 0; i < BotManager.bots.length; i++) {
-                        const b = BotManager.bots[i];
-                        drawQueue.push({
-                            y: b.isDead ? (b.y - 10) : b.y,
-                            render: () => BotManager.drawSingleBot(ctx, b)
-                        });
-                    }
-                }
-
-                if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles) && VehicleManager.drawSingleVehicle) {
-                    for (let i = 0; i < VehicleManager.vehicles.length; i++) {
-                        const v = VehicleManager.vehicles[i];
-                        drawQueue.push({
-                            y: v.y,
-                            render: () => VehicleManager.drawSingleVehicle(ctx, v)
-                        });
-                    }
-                }
-
-                drawQueue.sort((a, b) => a.y - b.y);
-                for (let i = 0; i < drawQueue.length; i++) {
-                    drawQueue[i].render();
-                }
-
-                if (typeof HudManager !== 'undefined' && HudManager.draw) {
-                    HudManager.draw(ctx);
-                }
-            };
-
-            const origUpdate = Game.update.bind(Game);
-            Game.update = function (dt) {
-                origUpdate(dt);
-                if (PlayerManager.punchTimer > 0) {
-                    PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
-                }
-                PlayerManager.update(dt);
-            };
-        };
-        attachLoop();
-    },
-
-    _hookCommands() {
-        const attachCmd = () => {
-            if (typeof HudManager === 'undefined' || !HudManager._handleSlashCommand) {
-                setTimeout(attachCmd, 30);
-                return;
-            }
-
-            const prevSlash = HudManager._handleSlashCommand.bind(HudManager);
-            HudManager._handleSlashCommand = function (rawCommand) {
-                const parts = rawCommand.trim().split(/\s+/);
-                const cmd = parts[0].toLowerCase();
-
-                if (cmd === '/hunger') {
-                    const val = parseFloat(parts[1]);
-                    if (!isNaN(val)) {
-                        HudManager.setHunger(val);
-                        HudManager._addSystemMessage('[Система] Сытость установлена: ' + Math.round(HudManager.playerState.hunger) + '%', '#86efac');
-                    }
-                    return;
-                }
-
-                if (cmd === '/stamina') {
-                    const val = parseFloat(parts[1]);
-                    if (!isNaN(val)) {
-                        HudManager.setStamina(val);
-                        HudManager._addSystemMessage('[Система] Бодрость установлена: ' + Math.round(HudManager.playerState.stamina) + '%', '#86efac');
-                    }
-                    return;
-                }
-
-                if (cmd === '/revive') {
-                    const id = parseInt(parts[1], 10);
-                    if (typeof BotManager !== 'undefined') {
-                        const bot = BotManager.getBotById(id);
-                        if (bot) {
-                            bot.hp = 100;
-                            bot.isDead = false;
-                            HudManager._addSystemMessage('[Медицина] Гражданин ' + bot.fullName + ' [' + bot.id + '] реанимирован (100 HP).', '#86efac');
+                    if (cmd === '/hunger') {
+                        const val = parseFloat(parts[1]);
+                        if (!isNaN(val)) {
+                            HudManager.setHunger(val);
+                            HudManager._addSystemMessage('[Система] Сытость: ' + Math.round(HudManager.playerState.hunger) + '%', '#86efac');
                         }
+                        return;
                     }
-                    return;
-                }
+                    if (cmd === '/stamina') {
+                        const val = parseFloat(parts[1]);
+                        if (!isNaN(val)) {
+                            HudManager.setStamina(val);
+                            HudManager._addSystemMessage('[Система] Бодрость: ' + Math.round(HudManager.playerState.stamina) + '%', '#86efac');
+                        }
+                        return;
+                    }
+                    if (cmd === '/revive') {
+                        const id = parseInt(parts[1], 10);
+                        if (typeof BotManager !== 'undefined') {
+                            const bot = BotManager.getBotById(id);
+                            if (bot) {
+                                bot.hp = 100;
+                                bot.isDead = false;
+                                HudManager._addSystemMessage('[Медицина] Гражданин ' + bot.fullName + ' [' + bot.id + '] реанимирован.', '#86efac');
+                            }
+                        }
+                        return;
+                    }
+                    if (cmd === '/nick') {
+                        PlayerManager.showNick = !PlayerManager.showNick;
+                        return;
+                    }
 
-                if (cmd === '/nick') {
-                    PlayerManager.showNick = !PlayerManager.showNick;
-                    return;
-                }
-
-                prevSlash(rawCommand);
-            };
+                    prevSlash(rawCommand);
+                };
+            }
         };
-        attachCmd();
-    }
-};
 
-const origPlayerInit = PlayerManager.init.bind(PlayerManager);
-PlayerManager.init = function () {
-    origPlayerInit();
-    this._hookMainLoopAndCanvas();
-    this._hookCommands();
+        waitReady();
+    }
 };
 
 window.addEventListener('DOMContentLoaded', () => {
