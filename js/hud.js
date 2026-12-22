@@ -18,6 +18,10 @@ const HudManager = {
         visibleLinesClosed: 6,
         visibleLinesOpen: 11,
         messages: [],
+        sentHistory: [],
+        historyIndex: -1,
+        draftText: '',
+        maxHistory: 30,
         modes: [
             { id: 'rp', label: 'РП', color: '#f1f5f9' },
             { id: 'nrp', label: 'НРП', color: '#94a3b8' },
@@ -76,6 +80,7 @@ const HudManager = {
                 input.value = '/' + input.value.replace(/^\/+/, '');
             }
             this.chat.inputText = input.value;
+            this.chat.historyIndex = -1;
         });
 
         input.addEventListener('keydown', (e) => {
@@ -88,6 +93,12 @@ const HudManager = {
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 this.closeChat();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                this._navigateHistory(-1);
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                this._navigateHistory(1);
             }
         });
 
@@ -100,6 +111,69 @@ const HudManager = {
                 }, 10);
             }
         });
+    },
+
+    _navigateHistory(direction) {
+        const history = this.chat.sentHistory;
+        if (history.length === 0) {
+            return;
+        }
+
+        if (direction < 0) {
+            if (this.chat.historyIndex === -1) {
+                this.chat.draftText = this.chat.inputText;
+                this.chat.historyIndex = history.length - 1;
+            } else if (this.chat.historyIndex > 0) {
+                this.chat.historyIndex -= 1;
+            }
+        } else {
+            if (this.chat.historyIndex === -1) {
+                return;
+            }
+            if (this.chat.historyIndex < history.length - 1) {
+                this.chat.historyIndex += 1;
+            } else {
+                this.chat.historyIndex = -1;
+                this._applyHistoryEntry(this.chat.draftText, null);
+                return;
+            }
+        }
+
+        const entry = history[this.chat.historyIndex];
+        if (entry) {
+            this._applyHistoryEntry(entry.text, entry.mode);
+        }
+    },
+
+    _applyHistoryEntry(text, mode) {
+        if (mode) {
+            this.chat.activeMode = mode;
+        } else if (text.startsWith('/')) {
+            this.chat.activeMode = 'cmd';
+        } else if (this.chat.activeMode === 'cmd') {
+            this.chat.activeMode = 'rp';
+        }
+
+        this.chat.inputText = text;
+        if (this._hiddenInput) {
+            this._hiddenInput.value = text;
+            this._hiddenInput.focus();
+            const len = text.length;
+            this._hiddenInput.setSelectionRange(len, len);
+        }
+    },
+
+    _recordHistory(text, mode) {
+        const history = this.chat.sentHistory;
+        const last = history.length > 0 ? history[history.length - 1] : null;
+        if (!last || last.text !== text || last.mode !== mode) {
+            history.push({ text: text, mode: mode });
+            if (history.length > this.chat.maxHistory) {
+                history.shift();
+            }
+        }
+        this.chat.historyIndex = -1;
+        this.chat.draftText = '';
     },
 
     _bindEvents() {
@@ -173,6 +247,8 @@ const HudManager = {
     openChat(asCommand) {
         this.chat.isOpen = true;
         this.chat.cursorBlinkTimer = 0;
+        this.chat.historyIndex = -1;
+        this.chat.draftText = '';
 
         if (asCommand) {
             this.chat.activeMode = 'cmd';
@@ -195,6 +271,8 @@ const HudManager = {
     closeChat() {
         this.chat.isOpen = false;
         this.chat.inputText = '';
+        this.chat.historyIndex = -1;
+        this.chat.draftText = '';
         if (this._hiddenInput) {
             this._hiddenInput.value = '';
             this._hiddenInput.blur();
@@ -236,6 +314,8 @@ const HudManager = {
             this.closeChat();
             return;
         }
+
+        this._recordHistory(raw, this.chat.activeMode);
 
         if (raw.startsWith('/')) {
             this._handleSlashCommand(raw);
