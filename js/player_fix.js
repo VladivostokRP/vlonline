@@ -29,10 +29,21 @@
             sprint: false
         };
 
-        const isTypingInChat = () => {
-            if (typeof HudManager !== 'undefined' && HudManager.isChatOpen) return true;
-            const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-            return (activeTag === 'input' || activeTag === 'textarea');
+        const isTypingText = () => {
+            const el = document.activeElement;
+            if (!el) return false;
+            const tag = el.tagName.toLowerCase();
+            return (tag === 'input' || tag === 'textarea');
+        };
+
+        const isAnyOverlayOpen = () => {
+            if (isTypingText()) return true;
+            if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || RadialMenu.activeModal)) return true;
+            if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
+            if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
+            if (typeof InventoryManager !== 'undefined' && InventoryManager.isOpen) return true;
+            if (typeof ClothingMenu !== 'undefined' && ClothingMenu.isOpen) return true;
+            return false;
         };
 
         const isCollision = (nx, ny, currentZ) => {
@@ -58,7 +69,7 @@
         };
 
         window.addEventListener('keydown', (e) => {
-            if (isTypingInChat()) return;
+            if (isAnyOverlayOpen()) return;
 
             const code = e.code;
             const k = e.key.toLowerCase();
@@ -99,6 +110,13 @@
             moveKeys.crouch = false;
             moveKeys.sprint = false;
         });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !isAnyOverlayOpen()) {
+                e.stopImmediatePropagation();
+                PlayerManager.triggerPunch();
+            }
+        }, true);
 
         PlayerManager._patchBotAndSceneRender();
 
@@ -203,16 +221,6 @@
                 }
                 ctx.restore();
             };
-        }
-
-        const canvas = document.getElementById('gameCanvas');
-        if (canvas && !canvas._vlPunchBound) {
-            canvas._vlPunchBound = true;
-            canvas.addEventListener('mousedown', (e) => {
-                if (e.button === 0 && !isTypingInChat()) {
-                    PlayerManager.triggerPunch();
-                }
-            });
         }
 
         const origDrawHumanoid = CharacterRenderer.drawHumanoid.bind(CharacterRenderer);
@@ -421,7 +429,7 @@
                 PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
             }
 
-            if (isTypingInChat()) {
+            if (isAnyOverlayOpen()) {
                 moveKeys.up = false;
                 moveKeys.down = false;
                 moveKeys.left = false;
