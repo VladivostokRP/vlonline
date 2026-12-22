@@ -14,16 +14,16 @@ const HudManager = {
         activeMode: 'rp',
         inputText: '',
         cursorBlinkTimer: 0,
-        maxMessages: 40,
+        maxMessages: 50,
         visibleLinesClosed: 6,
         visibleLinesOpen: 11,
         messages: [],
         modes: [
-            { id: 'rp', label: 'РП', color: '#f2f5fa' },
-            { id: 'nrp', label: 'НРП', color: '#aeb8c9' },
-            { id: 'radio', label: 'Рация', color: '#58b8ff' },
-            { id: 'dep', label: 'Департамент', color: '#ff9d47' },
-            { id: 'gov', label: 'ГосВолна', color: '#4c9aff' },
+            { id: 'rp', label: 'РП', color: '#f1f5f9' },
+            { id: 'nrp', label: 'НРП', color: '#94a3b8' },
+            { id: 'radio', label: 'Рация', color: '#38bdf8' },
+            { id: 'dep', label: 'Департамент', color: '#fb923c' },
+            { id: 'gov', label: 'ГосВолна', color: '#60a5fa' },
             { id: 'me', label: 'Действие', color: '#e879f9' },
             { id: 'do', label: 'Событие', color: '#7dd3fc' },
             { id: 'try', label: 'Попытка', color: '#fbbf24' },
@@ -32,8 +32,8 @@ const HudManager = {
     },
 
     _uiRects: {
-        chatArea: { x: 18, y: 16, w: 540, h: 255 },
-        inputBox: { x: 24, y: 204, w: 528, h: 30 },
+        chatArea: { x: 18, y: 16, w: 548, h: 255 },
+        inputBox: { x: 24, y: 204, w: 536, h: 28 },
         modeButtons: []
     },
 
@@ -47,7 +47,7 @@ const HudManager = {
         this._initialized = true;
 
         this._addSystemMessage('Добро пожаловать на Vladivostok Online Beta v0.1');
-        this._addSystemMessage('Нажмите Е (или ЛКМ по чату), чтобы открыть чат. Команды: /time, /weather, /wanted, /hp, /temp, /money');
+        this._addSystemMessage('Нажмите Е или ЛКМ для чата, / для команд (/time, /weather, /wanted, /hp, /temp, /money)');
 
         this._createHiddenInput();
         this._bindEvents();
@@ -117,7 +117,7 @@ const HudManager = {
             if (code === 'KeyT' || key === 't' || key === 'е') {
                 e.preventDefault();
                 this.openChat(false);
-            } else if (e.key === '/') {
+            } else if (e.key === '/' || code === 'Slash' || code === 'NumpadDivide') {
                 e.preventDefault();
                 this.openChat(true);
             }
@@ -177,9 +177,10 @@ const HudManager = {
         if (asCommand) {
             this.chat.activeMode = 'cmd';
             this.chat.inputText = '/';
-        } else if (this.chat.activeMode === 'cmd') {
-            this.chat.inputText = '/';
         } else {
+            if (this.chat.activeMode === 'cmd') {
+                this.chat.activeMode = 'rp';
+            }
             this.chat.inputText = '';
         }
 
@@ -221,7 +222,7 @@ const HudManager = {
     _addSystemMessage(text, color) {
         this.chat.messages.push({
             text: text,
-            color: color || '#cbd5e1',
+            color: color || '#e2e8f0',
             timestamp: TimeManager ? TimeManager.getFormattedTime() : '12:00'
         });
         if (this.chat.messages.length > this.chat.maxMessages) {
@@ -353,7 +354,6 @@ const HudManager = {
         };
         tryAttach();
     },
-
     render(ctx, deltaTime) {
         const dt = Math.max(0, Math.min((deltaTime || 16) / 1000, 0.1));
         this.chat.cursorBlinkTimer += dt;
@@ -370,43 +370,41 @@ const HudManager = {
 
         ctx.save();
 
-        ctx.font = '900 34px "Arial Black", "Montserrat", "Segoe UI", sans-serif';
+        ctx.font = '800 30px "Segoe UI", "Inter", "Roboto", Arial, sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'alphabetic';
 
         const titleText = 'VLADIVOSTOK';
-        const titleMetrics = ctx.measureText(titleText);
-        const titleWidth = titleMetrics.width;
 
         ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 8;
         ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 3;
+        ctx.shadowOffsetY = 2;
         ctx.fillStyle = '#ffffff';
         ctx.fillText(titleText, rightMargin, logoTopY);
 
-        this._drawSeagullOnLogo(ctx, rightMargin - 6, logoTopY - 25);
+        this._drawSittingSeagullOnLogo(ctx, rightMargin - 7, logoTopY - 22);
 
         const subText = 'online  •  beta v0.1';
-        ctx.font = 'italic 700 22px "Georgia", "Times New Roman", serif';
+        ctx.font = 'italic 600 18px "Segoe UI", "Inter", "Roboto", Arial, sans-serif';
         const subMetrics = ctx.measureText(subText);
         const subWidth = subMetrics.width;
 
-        const gradX1 = rightMargin - Math.max(subWidth, 180);
+        const gradX1 = rightMargin - Math.max(subWidth, 165);
         const gradX2 = rightMargin;
-        const blueGrad = ctx.createLinearGradient(gradX1, logoTopY + 6, gradX2, logoTopY + 24);
-        blueGrad.addColorStop(0.0, '#1d6ff2');
-        blueGrad.addColorStop(0.5, '#2da8ff');
-        blueGrad.addColorStop(1.0, '#5eead4');
+        const blueGrad = ctx.createLinearGradient(gradX1, logoTopY + 6, gradX2, logoTopY + 22);
+        blueGrad.addColorStop(0.0, '#2563eb');
+        blueGrad.addColorStop(0.5, '#38bdf8');
+        blueGrad.addColorStop(1.0, '#67e8f9');
 
         ctx.fillStyle = blueGrad;
-        ctx.fillText(subText, rightMargin - 4, logoTopY + 22);
+        ctx.fillText(subText, rightMargin - 2, logoTopY + 20);
 
-        const circleCenterX = rightMargin - 24;
-        const valueRightX = circleCenterX - 34;
-        const circleRadius = 21;
+        const circleCenterX = rightMargin - 22;
+        const valueRightX = circleCenterX - 32;
+        const circleRadius = 20;
 
-        const tempY = 106;
+        const tempY = 102;
         const tempVal = this.playerState.bodyTemp;
         const tempProgress = Math.max(0, Math.min(1, (tempVal - 34.0) / 6.0));
         let tempColor = '#38bdf8';
@@ -416,72 +414,90 @@ const HudManager = {
             tempColor = '#60a5fa';
         }
 
-        this._drawHudValueText(ctx, tempVal.toFixed(1) + '°', valueRightX, tempY + 8);
+        this._drawHudValueText(ctx, tempVal.toFixed(1) + '°', valueRightX, tempY + 7);
         this._drawCircularGauge(ctx, circleCenterX, tempY, circleRadius, tempProgress, tempColor, false, (gctx) => {
             this._drawThermometerIcon(gctx, tempColor);
         });
 
-        const hpY = 162;
+        const hpY = 156;
         const hpVal = this.playerState.hp;
         const hpProgress = Math.max(0, Math.min(1, hpVal / this.playerState.maxHp));
         const hpColor = '#f43f5e';
 
-        this._drawHudValueText(ctx, String(hpVal), valueRightX, hpY + 8);
+        this._drawHudValueText(ctx, String(hpVal), valueRightX, hpY + 7);
         this._drawCircularGauge(ctx, circleCenterX, hpY, circleRadius, hpProgress, hpColor, false, (gctx) => {
             this._drawHealthCrossIcon(gctx, hpColor);
         });
 
-        const wantedY = 218;
+        const wantedY = 210;
         const wantedVal = this.playerState.wanted;
-        const wantedProgress = wantedVal > 0 ? Math.max(0.1, wantedVal / this.playerState.maxWanted) : 1;
-        const wantedColor = '#ff1e2d';
-        const hasWantedGlow = wantedVal >= 1;
+        const hasWanted = wantedVal >= 1;
+        const wantedProgress = hasWanted ? Math.max(0.1, wantedVal / this.playerState.maxWanted) : 0;
+        const wantedStrokeColor = '#ff1e2d';
+        const wantedIconColor = hasWanted ? '#ff1e2d' : 'rgba(203, 213, 225, 0.55)';
 
-        this._drawHudValueText(ctx, wantedVal + '/10', valueRightX, wantedY + 8);
-        this._drawCircularGauge(ctx, circleCenterX, wantedY, circleRadius, wantedProgress, wantedColor, hasWantedGlow, (gctx) => {
-            this._drawHandcuffsIcon(gctx, wantedColor, hasWantedGlow);
+        this._drawHudValueText(ctx, wantedVal + '/10', valueRightX, wantedY + 7);
+        this._drawCircularGauge(ctx, circleCenterX, wantedY, circleRadius, wantedProgress, wantedStrokeColor, hasWanted, (gctx) => {
+            this._drawHandcuffsIcon(gctx, wantedIconColor, hasWanted);
         });
 
-        const moneyY = 266;
+        const moneyY = 256;
         const moneyText = this._formatNumber(this.playerState.money);
-        ctx.font = '800 22px "Segoe UI", "Roboto", Arial, sans-serif';
+        ctx.font = '600 19px "Segoe UI", "Inter", "Roboto", Arial, sans-serif';
         ctx.textAlign = 'right';
         ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = 6;
         ctx.shadowOffsetY = 2;
         ctx.fillStyle = '#ffffff';
         ctx.fillText(moneyText, rightMargin - 2, moneyY);
 
         const moneyWidth = ctx.measureText(moneyText).width;
-        this._drawWalletIcon(ctx, rightMargin - moneyWidth - 28, moneyY - 15);
+        this._drawWalletIcon(ctx, rightMargin - moneyWidth - 26, moneyY - 13);
 
         ctx.restore();
     },
 
-    _drawSeagullOnLogo(ctx, anchorX, anchorY) {
+    _drawSittingSeagullOnLogo(ctx, anchorX, anchorY) {
         ctx.save();
         ctx.translate(anchorX, anchorY);
-        ctx.scale(0.62, 0.62);
 
         ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetY = 2;
-        ctx.fillStyle = '#ffffff';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 1;
 
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(-28, 4);
-        ctx.quadraticCurveTo(-14, 1, -2, 3);
-        ctx.quadraticCurveTo(3, -16, 11, -34);
-        ctx.quadraticCurveTo(15, -36, 16, -28);
-        ctx.quadraticCurveTo(15, -12, 9, 3);
-        ctx.quadraticCurveTo(15, 2, 19, 5);
-        ctx.lineTo(24, 8);
-        ctx.lineTo(18, 9);
-        ctx.quadraticCurveTo(13, 11, 7, 10);
-        ctx.quadraticCurveTo(1, 14, -6, 17);
-        ctx.quadraticCurveTo(-3, 11, -2, 8);
-        ctx.quadraticCurveTo(-14, 7, -28, 4);
+        ctx.moveTo(-2, 0);
+        ctx.lineTo(-2, -3.5);
+        ctx.moveTo(1.5, 0);
+        ctx.lineTo(1.5, -3.5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-11, -5.5);
+        ctx.quadraticCurveTo(-6, -8.5, 0, -8.5);
+        ctx.quadraticCurveTo(3.5, -13.5, 6.5, -13.0);
+        ctx.quadraticCurveTo(8.5, -12.5, 8.2, -10.5);
+        ctx.lineTo(11.8, -9.8);
+        ctx.lineTo(8.0, -8.6);
+        ctx.quadraticCurveTo(6.8, -5.0, 2.5, -3.5);
+        ctx.quadraticCurveTo(-3.5, -3.0, -11, -5.5);
         ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.moveTo(-9.5, -5.8);
+        ctx.quadraticCurveTo(-3.0, -7.8, 3.0, -6.2);
+        ctx.quadraticCurveTo(-2.5, -4.5, -9.5, -5.8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(6.6, -11.0, 0.75, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.restore();
@@ -489,11 +505,11 @@ const HudManager = {
 
     _drawHudValueText(ctx, text, x, y) {
         ctx.save();
-        ctx.font = '800 23px "Segoe UI", "Roboto", Arial, sans-serif';
+        ctx.font = '600 19px "Segoe UI", "Inter", "Roboto", Arial, sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'alphabetic';
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+        ctx.shadowBlur = 6;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 2;
         ctx.fillStyle = '#ffffff';
@@ -516,13 +532,13 @@ const HudManager = {
             ctx.fill();
         }
 
-        ctx.fillStyle = 'rgba(10, 12, 16, 0.42)';
+        ctx.fillStyle = 'rgba(15, 18, 24, 0.42)';
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
@@ -531,13 +547,13 @@ const HudManager = {
             ctx.save();
             if (neonGlow) {
                 ctx.shadowColor = '#ff1e2d';
-                ctx.shadowBlur = 16;
+                ctx.shadowBlur = 15;
             } else {
-                ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-                ctx.shadowBlur = 4;
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+                ctx.shadowBlur = 3;
             }
             ctx.strokeStyle = strokeColor;
-            ctx.lineWidth = 3.4;
+            ctx.lineWidth = 3.0;
             ctx.lineCap = 'round';
             ctx.beginPath();
             const startAngle = -Math.PI * 0.5;
@@ -557,27 +573,27 @@ const HudManager = {
         ctx.save();
         ctx.strokeStyle = color;
         ctx.fillStyle = color;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 1.9;
         ctx.lineCap = 'round';
 
         ctx.beginPath();
-        ctx.moveTo(0, -9);
-        ctx.lineTo(0, 4);
+        ctx.moveTo(0, -8.5);
+        ctx.lineTo(0, 3.8);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(0, 6.5, 3.6, 0, Math.PI * 2);
+        ctx.arc(0, 6.2, 3.3, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(3, -6);
-        ctx.lineTo(5.5, -6);
-        ctx.moveTo(3, -2);
-        ctx.lineTo(5.5, -2);
-        ctx.moveTo(3, 2);
-        ctx.lineTo(5.5, 2);
+        ctx.moveTo(2.8, -5.8);
+        ctx.lineTo(5.0, -5.8);
+        ctx.moveTo(2.8, -2.0);
+        ctx.lineTo(5.0, -2.0);
+        ctx.moveTo(2.8, 1.8);
+        ctx.lineTo(5.0, 1.8);
         ctx.stroke();
 
         ctx.restore();
@@ -586,11 +602,11 @@ const HudManager = {
     _drawHealthCrossIcon(ctx, color) {
         ctx.save();
         ctx.fillStyle = color;
-        const armLen = 14;
-        const armThick = 4.6;
+        const armLen = 13;
+        const armThick = 4.2;
         ctx.beginPath();
-        ctx.roundRect(-armThick * 0.5, -armLen * 0.5, armThick, armLen, 1.2);
-        ctx.roundRect(-armLen * 0.5, -armThick * 0.5, armLen, armThick, 1.2);
+        ctx.roundRect(-armThick * 0.5, -armLen * 0.5, armThick, armLen, 1.1);
+        ctx.roundRect(-armLen * 0.5, -armThick * 0.5, armLen, armThick, 1.1);
         ctx.fill();
         ctx.restore();
     },
@@ -602,19 +618,19 @@ const HudManager = {
             ctx.shadowBlur = 10;
         }
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.1;
+        ctx.lineWidth = 1.9;
 
         ctx.beginPath();
-        ctx.arc(-5.2, 3.2, 4.4, 0, Math.PI * 2);
+        ctx.arc(-5.0, 3.0, 4.1, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(5.2, 3.2, 4.4, 0, Math.PI * 2);
+        ctx.arc(5.0, 3.0, 4.1, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(-3.2, -0.8);
-        ctx.quadraticCurveTo(0, -6.5, 3.2, -0.8);
+        ctx.moveTo(-3.0, -0.8);
+        ctx.quadraticCurveTo(0, -6.0, 3.0, -0.8);
         ctx.stroke();
 
         ctx.restore();
@@ -623,41 +639,96 @@ const HudManager = {
     _drawWalletIcon(ctx, x, y) {
         ctx.save();
         ctx.translate(x, y);
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetY = 2;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 1.5;
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.roundRect(0, 2, 18, 13, 2.5);
+        ctx.roundRect(0, 2, 16, 11.5, 2.2);
         ctx.fill();
 
         ctx.fillStyle = 'rgba(18, 22, 28, 0.85)';
         ctx.beginPath();
-        ctx.roundRect(11, 6, 7, 5, 1.5);
+        ctx.roundRect(10, 5.2, 6, 4.6, 1.2);
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(13.5, 8.5, 1.1, 0, Math.PI * 2);
+        ctx.arc(12.2, 7.5, 0.95, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.restore();
+    },
+
+    _wrapChatLines(ctx, maxTextWidth, maxVisualLines) {
+        const resultLines = [];
+        const msgs = this.chat.messages;
+
+        for (let i = msgs.length - 1; i >= 0; i--) {
+            const msg = msgs[i];
+            const fullText = '[' + msg.timestamp + '] ' + msg.text;
+            const words = fullText.split(' ');
+            const msgLines = [];
+            let currentLine = '';
+
+            for (let w = 0; w < words.length; w++) {
+                const word = words[w];
+                const candidate = currentLine ? currentLine + ' ' + word : word;
+
+                if (ctx.measureText(candidate).width <= maxTextWidth) {
+                    currentLine = candidate;
+                } else {
+                    if (currentLine) {
+                        msgLines.push({ text: currentLine, color: msg.color });
+                        currentLine = '';
+                    }
+                    if (ctx.measureText(word).width <= maxTextWidth) {
+                        currentLine = word;
+                    } else {
+                        let chunk = '';
+                        for (let c = 0; c < word.length; c++) {
+                            const nextChunk = chunk + word[c];
+                            if (ctx.measureText(nextChunk).width > maxTextWidth && chunk.length > 0) {
+                                msgLines.push({ text: chunk, color: msg.color });
+                                chunk = word[c];
+                            } else {
+                                chunk = nextChunk;
+                            }
+                        }
+                        currentLine = chunk;
+                    }
+                }
+            }
+
+            if (currentLine) {
+                msgLines.push({ text: currentLine, color: msg.color });
+            }
+
+            for (let l = msgLines.length - 1; l >= 0; l--) {
+                resultLines.unshift(msgLines[l]);
+                if (resultLines.length >= maxVisualLines) {
+                    return resultLines;
+                }
+            }
+        }
+
+        return resultLines;
     },
 
     _renderTopLeftChat(ctx) {
         const isOpen = this.chat.isOpen;
         const boxX = 18;
         const boxY = 16;
-        const boxW = 556;
-        const lineHeight = 20;
+        const boxW = 548;
+        const lineHeight = 19;
         const visibleCount = isOpen ? this.chat.visibleLinesOpen : this.chat.visibleLinesClosed;
         const historyHeight = visibleCount * lineHeight + 12;
 
         ctx.save();
 
         if (isOpen) {
-            const totalHeight = historyHeight + 76;
+            const totalHeight = historyHeight + 74;
             this._uiRects.chatArea = { x: boxX, y: boxY, w: boxW, h: totalHeight };
 
             const bgGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + totalHeight);
@@ -674,56 +745,53 @@ const HudManager = {
         } else {
             this._uiRects.chatArea = { x: boxX, y: boxY, w: boxW, h: historyHeight };
 
-            ctx.fillStyle = 'rgba(8, 10, 15, 0.12)';
+            ctx.fillStyle = 'rgba(8, 10, 15, 0.10)';
             ctx.beginPath();
             ctx.roundRect(boxX, boxY, boxW, historyHeight, 6);
             ctx.fill();
         }
 
-        const totalMsgs = this.chat.messages.length;
-        const startIdx = Math.max(0, totalMsgs - visibleCount);
-        const slice = this.chat.messages.slice(startIdx);
-
-        ctx.font = '600 14px "Segoe UI", "Roboto", Arial, sans-serif';
+        ctx.font = '500 13px "Segoe UI", "Inter", "Roboto", Arial, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
-        slice.forEach((msg, idx) => {
-            const rowY = boxY + 15 + idx * lineHeight;
+        const maxTextWidth = boxW - 24;
+        const wrappedLines = this._wrapChatLines(ctx, maxTextWidth, visibleCount);
+
+        wrappedLines.forEach((lineObj, idx) => {
+            const rowY = boxY + 14 + idx * lineHeight;
             ctx.save();
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
-            ctx.shadowBlur = 4;
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+            ctx.shadowBlur = 3.5;
             ctx.shadowOffsetX = 1;
             ctx.shadowOffsetY = 1;
-            ctx.fillStyle = isOpen ? msg.color : this._applyAlphaToHex(msg.color, 0.82);
-
-            const prefix = '[' + msg.timestamp + '] ';
-            ctx.fillText(prefix + msg.text, boxX + 12, rowY);
+            ctx.fillStyle = isOpen ? lineObj.color : this._applyAlphaToHex(lineObj.color, 0.84);
+            ctx.fillText(lineObj.text, boxX + 12, rowY);
             ctx.restore();
         });
 
         if (isOpen) {
             const inputY = boxY + historyHeight + 4;
             const inputW = boxW - 20;
-            const inputH = 30;
+            const inputH = 28;
             const inputX = boxX + 10;
             this._uiRects.inputBox = { x: inputX, y: inputY, w: inputW, h: inputH };
 
-            ctx.fillStyle = 'rgba(6, 8, 12, 0.72)';
+            ctx.fillStyle = 'rgba(6, 8, 12, 0.74)';
             ctx.beginPath();
             ctx.roundRect(inputX, inputY, inputW, inputH, 5);
             ctx.fill();
 
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+            ctx.lineWidth = 1.1;
             ctx.stroke();
 
             const activeModeObj = this.chat.modes.find((m) => m.id === this.chat.activeMode) || this.chat.modes[0];
-            ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
+            ctx.font = '600 11.5px "Segoe UI", "Inter", Arial, sans-serif';
             const badgeText = activeModeObj.label;
             const badgeW = ctx.measureText(badgeText).width + 14;
 
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
             ctx.beginPath();
             ctx.roundRect(inputX + 5, inputY + 4, badgeW, inputH - 8, 4);
             ctx.fill();
@@ -733,14 +801,14 @@ const HudManager = {
             ctx.fillText(badgeText, inputX + 5 + badgeW * 0.5, inputY + inputH * 0.5 + 0.5);
 
             const textStartX = inputX + badgeW + 14;
-            ctx.font = '500 14px "Segoe UI", Arial, sans-serif';
+            ctx.font = '400 13px "Segoe UI", "Inter", Arial, sans-serif';
             ctx.textAlign = 'left';
             ctx.fillStyle = '#f8fafc';
 
             const displayStr = this.chat.inputText;
-            const maxTextW = inputW - badgeW - 26;
+            const maxInputW = inputW - badgeW - 26;
             let clippedStr = displayStr;
-            while (ctx.measureText(clippedStr).width > maxTextW && clippedStr.length > 0) {
+            while (ctx.measureText(clippedStr).width > maxInputW && clippedStr.length > 0) {
                 clippedStr = clippedStr.slice(1);
             }
             ctx.fillText(clippedStr, textStartX, inputY + inputH * 0.5 + 0.5);
@@ -749,15 +817,15 @@ const HudManager = {
             if (showCaret) {
                 const caretX = textStartX + ctx.measureText(clippedStr).width + 2;
                 ctx.fillStyle = '#38bdf8';
-                ctx.fillRect(caretX, inputY + 7, 1.8, inputH - 14);
+                ctx.fillRect(caretX, inputY + 6, 1.6, inputH - 12);
             }
 
             const modesY = inputY + inputH + 7;
-            const modesH = 24;
+            const modesH = 23;
             let cursorX = inputX;
             this._uiRects.modeButtons = [];
 
-            ctx.font = '700 11.5px "Segoe UI", Arial, sans-serif';
+            ctx.font = '600 11px "Segoe UI", "Inter", Arial, sans-serif';
             this.chat.modes.forEach((m) => {
                 const btnW = ctx.measureText(m.label).width + 12;
                 const selected = m.id === this.chat.activeMode;
@@ -770,13 +838,13 @@ const HudManager = {
                     h: modesH
                 });
 
-                ctx.fillStyle = selected ? 'rgba(45, 168, 255, 0.32)' : 'rgba(18, 22, 30, 0.72)';
+                ctx.fillStyle = selected ? 'rgba(45, 168, 255, 0.30)' : 'rgba(18, 22, 30, 0.72)';
                 ctx.beginPath();
                 ctx.roundRect(cursorX, modesY, btnW, modesH, 4);
                 ctx.fill();
 
                 ctx.strokeStyle = selected ? m.color : 'rgba(255, 255, 255, 0.14)';
-                ctx.lineWidth = selected ? 1.2 : 0.8;
+                ctx.lineWidth = selected ? 1.1 : 0.8;
                 ctx.stroke();
 
                 ctx.fillStyle = selected ? '#ffffff' : m.color;
@@ -804,4 +872,3 @@ const HudManager = {
 window.addEventListener('DOMContentLoaded', () => {
     HudManager.init();
 });
-
