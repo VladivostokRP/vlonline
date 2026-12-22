@@ -15,7 +15,165 @@
             this.playerState.stamina = Math.max(0, Math.min(100, val));
         };
 
+        PlayerManager.x = 683;
+        PlayerManager.y = 630;
+
+        PlayerManager._checkCollision = function (nx, ny, currentZ) {
+            if (nx < 42 || nx > 1324 || ny < 295 || ny > 745) return true;
+
+            const fdx = nx - 683;
+            const fdy = (ny - 488) * 1.55;
+            if (Math.hypot(fdx, fdy) < 96 && currentZ < 24) {
+                return true;
+            }
+
+            if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles)) {
+                for (let i = 0; i < VehicleManager.vehicles.length; i++) {
+                    const v = VehicleManager.vehicles[i];
+                    const halfW = (v.width || 135) * 0.42;
+                    const halfH = (v.height || 54) * 0.34;
+                    if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && currentZ < 28) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (PlayerManager._isInputBlocked()) return;
+            const code = e.code;
+            const key = e.key.toLowerCase();
+
+            if (code === 'KeyW' || key === 'w' || key === 'ц' || e.key === 'ArrowUp') PlayerManager.keys.up = true;
+            if (code === 'KeyS' || key === 's' || key === 'ы' || e.key === 'ArrowDown') PlayerManager.keys.down = true;
+            if (code === 'KeyA' || key === 'a' || key === 'ф' || e.key === 'ArrowLeft') PlayerManager.keys.left = true;
+            if (code === 'KeyD' || key === 'd' || key === 'в' || e.key === 'ArrowRight') PlayerManager.keys.right = true;
+            if (e.key === 'Shift') PlayerManager.keys.crouch = true;
+            if (e.key === 'Control') PlayerManager.keys.sprint = true;
+            if (code === 'Space') {
+                e.preventDefault();
+                PlayerManager.jump();
+            }
+        }, true);
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            const key = e.key.toLowerCase();
+
+            if (code === 'KeyW' || key === 'w' || key === 'ц' || e.key === 'ArrowUp') PlayerManager.keys.up = false;
+            if (code === 'KeyS' || key === 's' || key === 'ы' || e.key === 'ArrowDown') PlayerManager.keys.down = false;
+            if (code === 'KeyA' || key === 'a' || key === 'ф' || e.key === 'ArrowLeft') PlayerManager.keys.left = false;
+            if (code === 'KeyD' || key === 'd' || key === 'в' || e.key === 'ArrowRight') PlayerManager.keys.right = false;
+            if (e.key === 'Shift') PlayerManager.keys.crouch = false;
+            if (e.key === 'Control') PlayerManager.keys.sprint = false;
+        }, true);
+
         PlayerManager._patchBotAndSceneRender();
+
+        if (typeof BotManager !== 'undefined') {
+            BotManager.render = function () {};
+            BotManager.drawAll = function () {};
+            const origDrawBot = BotManager.drawSingleBot.bind(BotManager);
+            BotManager.drawSingleBot = function (ctx, bot) {
+                if (typeof bot.hp !== 'number') bot.hp = 100;
+                if (bot.hitFlash > 0) bot.hitFlash = Math.max(0, bot.hitFlash - 0.02);
+
+                const isSelected = (bot.id === this.selectedBotId);
+                let eq = null;
+                if (bot.factionId) {
+                    eq = PlayerManager.buildFactionUniformEquipment(bot.factionId, bot.uniformId || 'default');
+                } else {
+                    const vs = bot.visualStyle || {
+                        hair: { main: '#292524', hi: '#57534e' },
+                        top: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
+                        legs: { color: '#111827', shade: '#030712', style: 'jeans' }
+                    };
+                    eq = {
+                        head_1: vs.hasCap ? { color: '#18181b', style: 'cap' } : null,
+                        head_2: vs.hasGlasses ? { style: 'glasses' } : null,
+                        body_1: { color: '#f1f5f9', style: 'tshirt' },
+                        body_2: vs.top,
+                        body_3: null,
+                        legs: vs.legs,
+                        shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' }
+                    };
+                }
+
+                if (isSelected) {
+                    ctx.save();
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2.6;
+                    ctx.beginPath();
+                    ctx.ellipse(bot.x, bot.y + 3, 28, 11, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (bot.isDead) {
+                    ctx.save();
+                    ctx.translate(bot.x, bot.y);
+                    ctx.rotate(Math.PI * 0.5);
+                    CharacterRenderer.drawHumanoid(ctx, {
+                        x: 0,
+                        y: 0,
+                        z: 0,
+                        dir: 'right',
+                        phase: 0,
+                        speedNorm: 0,
+                        scale: 1.44,
+                        equipment: eq
+                    });
+                    ctx.restore();
+                } else {
+                    const hair = (bot.visualStyle && bot.visualStyle.hair) ? bot.visualStyle.hair : { main: '#292524', hi: '#57534e' };
+                    CharacterRenderer.drawHumanoid(ctx, {
+                        x: bot.x,
+                        y: bot.y,
+                        z: 0,
+                        dir: bot.dir || 'down',
+                        phase: bot.animPhase || 0,
+                        speedNorm: bot.state === 'walk' ? 0.85 : 0,
+                        scale: 1.44,
+                        equipment: eq,
+                        hairColor: hair.main,
+                        hairHighlight: hair.hi
+                    });
+                }
+
+                const topY = bot.isDead ? (bot.y - 30) : (bot.y - 114);
+                ctx.save();
+                ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
+                ctx.textAlign = 'center';
+
+                let label = bot.fullName + ' [' + bot.id + ']';
+                if (bot.isDead) label += ' (Без сознания)';
+                else if (bot.factionId && typeof FactionData !== 'undefined') {
+                    const f = FactionData.getFaction(bot.factionId);
+                    if (f) label = (bot.tag ? '[' + bot.tag + '] ' : '') + label + ' • ' + f.shortName;
+                }
+
+                ctx.fillStyle = 'rgba(0,0,0,0.78)';
+                ctx.fillText(label, bot.x + 1, topY + 1);
+                ctx.fillStyle = bot.isDead ? '#f87171' : (isSelected ? '#38bdf8' : '#e2e8f0');
+                ctx.fillText(label, bot.x, topY);
+
+                if (bot.hp < 100 && !bot.isDead) {
+                    const barW = 54;
+                    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                    ctx.fillRect(bot.x - barW * 0.5, topY - 14, barW, 6);
+                    ctx.fillStyle = bot.hp > 40 ? '#22c55e' : '#ef4444';
+                    ctx.fillRect(bot.x - barW * 0.5 + 1, topY - 13, (barW - 2) * (bot.hp / 100), 4);
+                }
+
+                if (bot.hitFlash > 0 && bot.lastDmgText) {
+                    ctx.fillStyle = '#fca5a5';
+                    ctx.font = '800 13px "Segoe UI", Arial, sans-serif';
+                    ctx.fillText(bot.lastDmgText, bot.x, topY - 22);
+                }
+                ctx.restore();
+            };
+        }
 
         const canvas = document.getElementById('gameCanvas');
         if (canvas && !canvas._vlPunchBound) {
@@ -34,8 +192,9 @@
             if (opts.punchProgress && opts.punchProgress > 0) {
                 const p = Math.sin(opts.punchProgress * Math.PI);
                 const dir = opts.dir || 'down';
-                const crouchDrop = opts.isCrouch ? 9 : 0;
-                const baseY = opts.y - (opts.z || 0) - 48 + crouchDrop;
+                const sc = opts.scale || 1.48;
+                const crouchDrop = (opts.isCrouch ? 9 : 0) * sc;
+                const baseY = opts.y - (opts.z || 0) - 48 * sc + crouchDrop;
                 const skinColor = opts.skinColor || '#eab896';
                 const sleeveColor = (opts.equipment && opts.equipment.body_2) ? opts.equipment.body_2.color : '#181a20';
 
@@ -50,8 +209,8 @@
                 dx /= len;
                 dy /= len;
 
-                const reach = 10 + p * 22;
-                const shX = opts.x + (opts.punchSide || 1) * 7;
+                const reach = (12 + p * 28) * sc;
+                const shX = opts.x + (opts.punchSide || 1) * 8 * sc;
                 const shY = baseY;
                 const fistX = shX + dx * reach;
                 const fistY = shY + dy * reach;
@@ -59,7 +218,7 @@
                 ctx.save();
                 ctx.lineCap = 'round';
                 ctx.strokeStyle = sleeveColor;
-                ctx.lineWidth = 5.8;
+                ctx.lineWidth = 6.2 * sc;
                 ctx.beginPath();
                 ctx.moveTo(shX, shY);
                 ctx.lineTo(fistX, fistY);
@@ -67,14 +226,14 @@
 
                 ctx.fillStyle = skinColor;
                 ctx.beginPath();
-                ctx.arc(fistX, fistY, 3.4, 0, Math.PI * 2);
+                ctx.arc(fistX, fistY, 3.8 * sc, 0, Math.PI * 2);
                 ctx.fill();
 
                 if (p > 0.55) {
                     ctx.strokeStyle = 'rgba(255, 255, 255, ' + ((p - 0.55) * 0.85).toFixed(2) + ')';
-                    ctx.lineWidth = 1.6;
+                    ctx.lineWidth = 1.8;
                     ctx.beginPath();
-                    ctx.arc(fistX, fistY, 6.5, 0, Math.PI * 2);
+                    ctx.arc(fistX, fistY, 8 * sc, 0, Math.PI * 2);
                     ctx.stroke();
                 }
                 ctx.restore();
@@ -96,7 +255,7 @@
                 isRunning: this.isRunning,
                 punchProgress: punchProgress,
                 punchSide: this.punchArmSide,
-                scale: 1.04,
+                scale: 1.48,
                 equipment: eq,
                 skinColor: '#eab896',
                 skinShadow: '#c68d68',
@@ -105,12 +264,12 @@
             });
 
             if (this.showNick && typeof HudManager !== 'undefined') {
-                const topY = this.y - this.z - (this.isCrouch ? 74 : 83);
+                const topY = this.y - this.z - (this.isCrouch ? 102 : 116);
                 ctx.save();
-                ctx.font = '700 12.5px "Segoe UI", Arial, sans-serif';
+                ctx.font = '700 13.5px "Segoe UI", Arial, sans-serif';
                 ctx.textAlign = 'center';
                 const nick = HudManager.playerState.name + ' [1]';
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
                 ctx.fillText(nick, this.x + 1, topY + 1);
                 ctx.fillStyle = '#ffffff';
                 ctx.fillText(nick, this.x, topY);
@@ -120,6 +279,7 @@
 
         if (typeof VehicleManager !== 'undefined' && VehicleManager.drawSingleVehicle) {
             VehicleManager.drawAll = function () {};
+            VehicleManager.render = function () {};
         }
 
         const hudMethodName = typeof HudManager.draw === 'function' ? 'draw' : 'render';
