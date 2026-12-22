@@ -1,439 +1,514 @@
 // js/renderer.js
-// Главный рендерер локации: небо, асфальт, фонтан, ограждения, фонари, погода
+// Главный рендерер локации: вид сбоку 2.5D
+// Версия 3.0 - полная переработка под вид сбоку с максимальной детализацией
 
 const Renderer = {
     canvas: null,
     ctx: null,
     
+    // Кэшированные текстуры
+    cachedTextures: {},
+    
     // Частицы погоды
     particles: [],
-    maxParticles: 300,
+    maxParticles: 200,
     
-    // Позиции объектов для Z-сортировки (будущая механика обхода)
-    objects: [],
+    // Анимация
+    animationTime: 0,
     
-    // Анимация воды фонтана
-    fountainTime: 0,
+    // Детерминированный генератор случайных чисел
+    seededRandom: function(seed) {
+        const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+        return x - Math.floor(x);
+    },
     
     // Инициализация
     init: function() {
         this.canvas = document.getElementById('gameCanvas');
         this.ctx = this.canvas.getContext('2d');
         
-        // Инициализация частиц погоды
+        // Генерация кэшированных текстур
+        this._generateCachedTextures();
+        
+        // Инициализация частиц
         this._initParticles();
         
-        // Регистрация объектов для Z-сортировки
-        this._registerObjects();
+        console.log('[Renderer v3.0] Инициализирован (вид сбоку 2.5D)');
     },
     
-    // Главный цикл отрисовки (вызывается каждый кадр)
+    // Генерация всех статичных текстур
+    _generateCachedTextures: function() {
+        const width = this.canvas.width;
+        const height = this.canvas.height;
+        
+        // Небо (градиент + облака)
+        this.cachedTextures.sky = this._createSkyTexture(width, height * 0.5);
+        
+        // Здание на заднем плане
+        this.cachedTextures.building = this._createBuildingTexture(width, height * 0.4);
+        
+        // Асфальт и тротуар
+        this.cachedTextures.ground = this._createGroundTexture(width, height * 0.3);
+    },
+    
+    // Создание текстуры неба
+    _createSkyTexture: function(width, height) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        
+        // Градиент неба (день)
+        const gradient = ctx.createLinearGradient(0, 0, 0, height);
+        gradient.addColorStop(0, '#87CEEB');
+        gradient.addColorStop(0.5, '#B0E0E6');
+        gradient.addColorStop(1, '#E0F6FF');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+        
+        // Облака (детализированные)
+        for (let i = 0; i < 8; i++) {
+            const x = this.seededRandom(i * 10) * width;
+            const y = 30 + this.seededRandom(i * 11) * (height * 0.4);
+            this._drawCloud(ctx, x, y, 60 + this.seededRandom(i * 12) * 40);
+        }
+        
+        return canvas;
+    },
+    
+    _drawCloud: function(ctx, x, y, size) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        
+        // Основное облако (несколько кругов)
+        ctx.beginPath();
+        ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+        ctx.arc(x + size * 0.4, y - size * 0.1, size * 0.4, 0, Math.PI * 2);
+        ctx.arc(x + size * 0.8, y, size * 0.5, 0, Math.PI * 2);
+        ctx.arc(x + size * 0.4, y + size * 0.1, size * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Тень под облаком
+        ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
+        ctx.beginPath();
+        ctx.arc(x, y + size * 0.1, size * 0.45, 0, Math.PI * 2);
+        ctx.arc(x + size * 0.4, y + size * 0.2, size * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+    },
+    
+    // Создание текстуры здания
+    _createBuildingTexture: function(width, height) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        
+        // Основная стена (серый бетон)
+        const wallGradient = ctx.createLinearGradient(0, 0, 0, height);
+        wallGradient.addColorStop(0, '#8a8a8a');
+        wallGradient.addColorStop(0.5, '#7a7a7a');
+        wallGradient.addColorStop(1, '#6a6a6a');
+        ctx.fillStyle = wallGradient;
+        ctx.fillRect(0, 0, width, height);
+        
+        // Текстура бетона (шум)
+        for (let i = 0; i < 1000; i++) {
+            const x = this.seededRandom(i * 50) * width;
+            const y = this.seededRandom(i * 51) * height;
+            const brightness = 100 + this.seededRandom(i * 52) * 50;
+            ctx.fillStyle = `rgba(${brightness}, ${brightness}, ${brightness}, 0.3)`;
+            ctx.fillRect(x, y, 2, 2);
+        }
+        
+        // Окна (детализированные)
+        const windowRows = 4;
+        const windowCols = Math.floor(width / 80);
+        const windowWidth = 50;
+        const windowHeight = 60;
+        const spacingX = width / windowCols;
+        const spacingY = height / windowRows;
+        
+        for (let row = 0; row < windowRows; row++) {
+            for (let col = 0; col < windowCols; col++) {
+                const x = col * spacingX + (spacingX - windowWidth) / 2;
+                const y = row * spacingY + (spacingY - windowHeight) / 2 + 20;
+                this._drawWindow(ctx, x, y, windowWidth, windowHeight);
+            }
+        }
+        
+        // Дверь подъезда
+        this._drawEntrance(ctx, width * 0.15, height * 0.7, 80, 120);
+        
+        return canvas;
+    },
+    
+    _drawWindow: function(ctx, x, y, width, height) {
+        // Рама
+        ctx.fillStyle = '#4a4a4a';
+        ctx.fillRect(x - 3, y - 3, width + 6, height + 6);
+        
+        // Стекло
+        const glassGradient = ctx.createLinearGradient(x, y, x + width, y + height);
+        glassGradient.addColorStop(0, '#2a3a4a');
+        glassGradient.addColorStop(0.5, '#3a4a5a');
+        glassGradient.addColorStop(1, '#2a3a4a');
+        ctx.fillStyle = glassGradient;
+        ctx.fillRect(x, y, width, height);
+        
+        // Переплеты
+        ctx.strokeStyle = '#4a4a4a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + width / 2, y);
+        ctx.lineTo(x + width / 2, y + height);
+        ctx.moveTo(x, y + height / 2);
+        ctx.lineTo(x + width, y + height / 2);
+        ctx.stroke();
+        
+        // Блик
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.fillRect(x + 5, y + 5, width * 0.3, height * 0.3);
+    },
+    
+    _drawEntrance: function(ctx, x, y, width, height) {
+        // Дверной проем
+        ctx.fillStyle = '#3a3a3a';
+        ctx.fillRect(x, y, width, height);
+        
+        // Дверь
+        ctx.fillStyle = '#5a3a2a';
+        ctx.fillRect(x + 5, y + 5, width - 10, height - 5);
+        
+        // Ручка
+        ctx.fillStyle = '#c0c0c0';
+        ctx.fillRect(x + width - 20, y + height / 2, 8, 15);
+        
+        // Табличка "ПОДЪЕЗД №1"
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 10, y - 25, width - 20, 20);
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 12px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('ПОДЪЕЗД №1', x + width / 2, y - 10);
+    },
+    
+    // Создание текстуры земли
+    _createGroundTexture: function(width, height) {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        
+        // Тротуар (верхняя часть)
+        const sidewalkGradient = ctx.createLinearGradient(0, 0, 0, height * 0.3);
+        sidewalkGradient.addColorStop(0, '#9a9a9a');
+        sidewalkGradient.addColorStop(1, '#8a8a8a');
+        ctx.fillStyle = sidewalkGradient;
+        ctx.fillRect(0, 0, width, height * 0.3);
+        
+        // Плитка тротуара
+        ctx.strokeStyle = '#7a7a7a';
+        ctx.lineWidth = 1;
+        const tileSize = 40;
+        for (let x = 0; x < width; x += tileSize) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, height * 0.3);
+            ctx.stroke();
+        }
+        for (let y = 0; y < height * 0.3; y += tileSize) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+            ctx.stroke();
+        }
+        
+        // Бордюр
+        ctx.fillStyle = '#6a6a6a';
+        ctx.fillRect(0, height * 0.3, width, 15);
+        ctx.fillStyle = '#7a7a7a';
+        ctx.fillRect(0, height * 0.3, width, 3);
+        
+        // Асфальт (дорога)
+        const asphaltGradient = ctx.createLinearGradient(0, height * 0.3 + 15, 0, height);
+        asphaltGradient.addColorStop(0, '#3a3a3a');
+        asphaltGradient.addColorStop(0.5, '#2a2a2a');
+        asphaltGradient.addColorStop(1, '#1a1a1a');
+        ctx.fillStyle = asphaltGradient;
+        ctx.fillRect(0, height * 0.3 + 15, width, height * 0.7 - 15);
+        
+        // Текстура асфальта
+        for (let i = 0; i < 500; i++) {
+            const x = this.seededRandom(i * 100) * width;
+            const y = height * 0.3 + 15 + this.seededRandom(i * 101) * (height * 0.7 - 15);
+            const brightness = 30 + this.seededRandom(i * 102) * 30;
+            ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+            ctx.fillRect(x, y, 2, 2);
+        }
+        
+        // Разметка (желтые пунктирные линии)
+        ctx.fillStyle = '#FFD700';
+        const lineY = height * 0.65;
+        for (let x = 0; x < width; x += 80) {
+            ctx.fillRect(x, lineY, 40, 4);
+        }
+        
+        // Снег на земле (зимой)
+        if (TimeManager.getCurrentSeason() === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            // Сугробы
+            for (let i = 0; i < 10; i++) {
+                const x = this.seededRandom(i * 200) * width;
+                const y = height * 0.3 + this.seededRandom(i * 201) * 20;
+                const radius = 30 + this.seededRandom(i * 202) * 40;
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        return canvas;
+    },
+    
+    // Инициализация частиц погоды
+    _initParticles: function() {
+        for (let i = 0; i < this.maxParticles; i++) {
+            this.particles.push({
+                x: Math.random() * this.canvas.width,
+                y: Math.random() * this.canvas.height,
+                speed: 1 + Math.random() * 2,
+                size: 2 + Math.random() * 3,
+                opacity: 0.5 + Math.random() * 0.5
+            });
+        }
+    },
+    
+    // Главный цикл отрисовки
     render: function(deltaTime) {
-        // Очистка канваса
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        const ctx = this.ctx;
         
-        // Обновление анимации фонтана
-        this.fountainTime += deltaTime;
+        // Обновление времени анимации
+        this.animationTime += deltaTime;
         
-        // Отрисовка слоев (порядок важен для правильного перекрытия)
+        // Очистка
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        
+        // Отрисовка слоев (от дальнего к ближнему)
         this._drawSky();
+        this._drawBuilding();
         this._drawGround();
-        this._drawAsphaltDetails();
+        this._drawStreetLights();
         this._drawFountain();
         this._drawBarriers();
-        this._drawStreetLights();
         this._drawWeatherParticles(deltaTime);
         this._drawLightingOverlay();
     },
     
-    // ===== НЕБО =====
+    // Отрисовка неба
     _drawSky: function() {
         const ctx = this.ctx;
+        const skyHeight = this.canvas.height * 0.5;
+        
+        // Кэшированная текстура неба
+        ctx.drawImage(this.cachedTextures.sky, 0, 0);
+        
+        // Динамическое изменение цвета в зависимости от времени
         const hour = TimeManager.getHour();
-        const minute = TimeManager.getMinute();
-        const timeOfDay = hour + minute / 60;
-        
-        // Градиент неба в зависимости от времени суток
-        const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-        
-        if (timeOfDay >= 5 && timeOfDay < 7) {
+        if (hour >= 18 || hour < 6) {
+            // Ночь - затемнение
+            ctx.fillStyle = 'rgba(10, 10, 30, 0.7)';
+            ctx.fillRect(0, 0, this.canvas.width, skyHeight);
+        } else if (hour >= 6 && hour < 8) {
             // Рассвет
-            gradient.addColorStop(0, '#ff6b6b');
-            gradient.addColorStop(0.5, '#ffd93d');
-            gradient.addColorStop(1, '#6bcf7f');
-        } else if (timeOfDay >= 7 && timeOfDay < 18) {
-            // День
-            gradient.addColorStop(0, '#4a90e2');
-            gradient.addColorStop(1, '#87ceeb');
-        } else if (timeOfDay >= 18 && timeOfDay < 20) {
+            ctx.fillStyle = 'rgba(255, 150, 100, 0.3)';
+            ctx.fillRect(0, 0, this.canvas.width, skyHeight);
+        } else if (hour >= 17 && hour < 19) {
             // Закат
-            gradient.addColorStop(0, '#ff6b6b');
-            gradient.addColorStop(0.5, '#c06c84');
-            gradient.addColorStop(1, '#6c5b7b');
-        } else {
-            // Ночь
-            gradient.addColorStop(0, '#0a0e27');
-            gradient.addColorStop(1, '#1a1a2e');
-        }
-        
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, this.canvas.width, 200);
-        
-        // Звезды ночью
-        if (TimeManager.isNight()) {
-            this._drawStars();
-        }
-        
-        // Облака (если погода cloudy, rain, fog)
-        const weather = TimeManager.getCurrentWeather();
-        if (weather === 'cloudy' || weather === 'rain' || weather === 'fog') {
-            this._drawClouds();
+            ctx.fillStyle = 'rgba(255, 100, 50, 0.3)';
+            ctx.fillRect(0, 0, this.canvas.width, skyHeight);
         }
     },
     
-    _drawStars: function() {
+    // Отрисовка здания
+    _drawBuilding: function() {
         const ctx = this.ctx;
-        // Процедурная генерация звезд (детерминированная)
-        for (let i = 0; i < 100; i++) {
-            const x = (i * 137) % this.canvas.width;
-            const y = (i * 97) % 180;
-            const size = (i % 3) + 1;
-            
-            ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + Math.random() * 0.5})`;
-            ctx.beginPath();
-            ctx.arc(x, y, size, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        const buildingHeight = this.canvas.height * 0.4;
+        const buildingY = this.canvas.height * 0.5 - buildingHeight;
+        
+        ctx.drawImage(this.cachedTextures.building, 0, buildingY);
     },
     
-    _drawClouds: function() {
-        const ctx = this.ctx;
-        const weather = TimeManager.getCurrentWeather();
-        const opacity = weather === 'fog' ? 0.8 : 0.6;
-        
-        ctx.fillStyle = `rgba(200, 200, 200, ${opacity})`;
-        
-        // Несколько облаков
-        for (let i = 0; i < 5; i++) {
-            const x = (i * 300 + this.fountainTime * 0.01) % (this.canvas.width + 200) - 100;
-            const y = 50 + i * 30;
-            
-            ctx.beginPath();
-            ctx.arc(x, y, 40, 0, Math.PI * 2);
-            ctx.arc(x + 30, y, 50, 0, Math.PI * 2);
-            ctx.arc(x + 70, y, 40, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    },
-    
-    // ===== ЗЕМЛЯ (АСФАЛЬТ) =====
+    // Отрисовка земли
     _drawGround: function() {
         const ctx = this.ctx;
+        const groundHeight = this.canvas.height * 0.3;
+        const groundY = this.canvas.height - groundHeight;
         
-        // Основной асфальт (новый, детализированный)
-        const asphaltGradient = ctx.createLinearGradient(0, 200, 0, this.canvas.height);
-        asphaltGradient.addColorStop(0, '#3a3a3a');
-        asphaltGradient.addColorStop(0.5, '#2a2a2a');
-        asphaltGradient.addColorStop(1, '#1a1a1a');
-        
-        ctx.fillStyle = asphaltGradient;
-        ctx.fillRect(0, 200, this.canvas.width, this.canvas.height - 200);
-        
-        // Текстура асфальта (шум)
-        this._drawAsphaltTexture();
+        ctx.drawImage(this.cachedTextures.ground, 0, groundY);
     },
     
-    _drawAsphaltTexture: function() {
+    // Отрисовка фонарей
+    _drawStreetLights: function() {
         const ctx = this.ctx;
+        const isNight = TimeManager.isNight();
+        const groundY = this.canvas.height * 0.7;
         
-        // Мелкие точки для имитации текстуры асфальта
-        for (let i = 0; i < 2000; i++) {
-            const x = Math.random() * this.canvas.width;
-            const y = 200 + Math.random() * (this.canvas.height - 200);
-            const size = Math.random() * 2;
-            const brightness = 30 + Math.random() * 20;
-            
-            ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
-            ctx.fillRect(x, y, size, size);
-        }
-    },
-    
-    _drawAsphaltDetails: function() {
-        const ctx = this.ctx;
+        const positions = [200, 500, 866, 1166];
         
-        // Люк (один, по центру)
-        this._drawManhole(this.canvas.width / 2, this.canvas.height / 2 + 50);
-        
-        // Мелкие трещины
-        this._drawCracks();
-        
-        // Бордюр снизу
-        this._drawBottomBorder();
-        
-        // Сезонные детали (снег зимой, листья осенью)
-        this._drawSeasonalDetails();
-    },
-    
-    _drawManhole: function(x, y) {
-        const ctx = this.ctx;
-        const radius = 30;
-        
-        // Внешний круг (металл)
-        ctx.fillStyle = '#1a1a1a';
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Внутренний круг (отверстие)
-        ctx.fillStyle = '#0a0a0a';
-        ctx.beginPath();
-        ctx.arc(x, y, radius - 5, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Решетка
-        ctx.strokeStyle = '#2a2a2a';
-        ctx.lineWidth = 2;
-        for (let i = -20; i <= 20; i += 8) {
-            ctx.beginPath();
-            ctx.moveTo(x + i, y - 20);
-            ctx.lineTo(x + i, y + 20);
-            ctx.stroke();
-        }
-        
-        // Блик
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.beginPath();
-        ctx.arc(x - 10, y - 10, 8, 0, Math.PI * 2);
-        ctx.fill();
-    },
-    
-    _drawCracks: function() {
-        const ctx = this.ctx;
-        
-        // Несколько мелких трещин
-        const cracks = [
-            {x: 300, y: 400, length: 50, angle: 0.3},
-            {x: 800, y: 500, length: 40, angle: -0.2},
-            {x: 1100, y: 350, length: 60, angle: 0.5}
-        ];
-        
-        ctx.strokeStyle = '#1a1a1a';
-        ctx.lineWidth = 1;
-        
-        cracks.forEach(crack => {
-            ctx.beginPath();
-            ctx.moveTo(crack.x, crack.y);
-            
-            // Зигзагообразная трещина
-            let currentX = crack.x;
-            let currentY = crack.y;
-            for (let i = 0; i < crack.length; i += 5) {
-                currentX += Math.cos(crack.angle) * 5;
-                currentY += Math.sin(crack.angle) * 5 + (Math.random() - 0.5) * 3;
-                ctx.lineTo(currentX, currentY);
-            }
-            ctx.stroke();
+        positions.forEach((x, idx) => {
+            this._drawStreetLight(ctx, x, groundY, isNight, idx);
         });
     },
     
-    _drawBottomBorder: function() {
-        const ctx = this.ctx;
-        const y = this.canvas.height - 30;
+    _drawStreetLight: function(ctx, x, groundY, isLit, idx) {
+        const poleHeight = 120;
+        const poleY = groundY - poleHeight;
         
-        // Бордюр (бетонный)
-        const borderGradient = ctx.createLinearGradient(0, y, 0, y + 30);
-        borderGradient.addColorStop(0, '#5a5a5a');
-        borderGradient.addColorStop(0.5, '#4a4a4a');
-        borderGradient.addColorStop(1, '#3a3a3a');
+        // Тень
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(x, groundY + 5, 15, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
         
-        ctx.fillStyle = borderGradient;
-        ctx.fillRect(0, y, this.canvas.width, 30);
+        // Столб
+        ctx.fillStyle = '#4a4a4a';
+        ctx.fillRect(x - 4, poleY, 8, poleHeight);
         
-        // Текстура бордюра
-        ctx.strokeStyle = '#2a2a2a';
-        ctx.lineWidth = 1;
-        for (let x = 0; x < this.canvas.width; x += 50) {
+        // Основание
+        ctx.fillStyle = '#3a3a3a';
+        ctx.fillRect(x - 10, groundY - 10, 20, 10);
+        
+        // Плафон
+        ctx.fillStyle = '#5a5a5a';
+        ctx.beginPath();
+        ctx.arc(x, poleY, 12, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Свет
+        if (isLit) {
+            // Свечение
+            const lightGradient = ctx.createRadialGradient(x, poleY, 0, x, poleY, 80);
+            lightGradient.addColorStop(0, 'rgba(255, 255, 200, 0.6)');
+            lightGradient.addColorStop(1, 'rgba(255, 255, 200, 0)');
+            ctx.fillStyle = lightGradient;
             ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x, y + 30);
-            ctx.stroke();
-        }
-    },
-    
-    _drawSeasonalDetails: function() {
-        const ctx = this.ctx;
-        const season = TimeManager.getCurrentSeason();
-        
-        if (season === 0) {
-            // Зима: снег на земле
-            this._drawSnowOnGround();
-        } else if (season === 3) {
-            // Осень: листья
-            this._drawLeaves();
-        }
-    },
-    
-    _drawSnowOnGround: function() {
-        const ctx = this.ctx;
-        
-        // Снежные пятна
-        for (let i = 0; i < 50; i++) {
-            const x = Math.random() * this.canvas.width;
-            const y = 200 + Math.random() * (this.canvas.height - 230);
-            const radius = 10 + Math.random() * 20;
+            ctx.arc(x, poleY, 80, 0, Math.PI * 2);
+            ctx.fill();
             
-            ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + Math.random() * 0.3})`;
+            // Лампочка
+            ctx.fillStyle = '#FFFFCC';
             ctx.beginPath();
-            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.arc(x, poleY, 8, 0, Math.PI * 2);
             ctx.fill();
         }
     },
     
-    _drawLeaves: function() {
-        const ctx = this.ctx;
-        
-        // Опавшие листья
-        for (let i = 0; i < 30; i++) {
-            const x = Math.random() * this.canvas.width;
-            const y = 200 + Math.random() * (this.canvas.height - 230);
-            const size = 5 + Math.random() * 8;
-            const rotation = Math.random() * Math.PI * 2;
-            
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(rotation);
-            
-            // Лист (овал)
-            ctx.fillStyle = `hsl(${20 + Math.random() * 30}, 70%, ${40 + Math.random() * 20}%)`;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, size, size / 2, 0, 0, Math.PI * 2);
-            ctx.fill();
-            
-            ctx.restore();
-        }
-    },
-    
-    // ===== ФОНТАН =====
+    // Отрисовка фонтана
     _drawFountain: function() {
         const ctx = this.ctx;
         const x = this.canvas.width / 2;
-        const y = this.canvas.height / 2;
+        const groundY = this.canvas.height * 0.7;
+        const fountainY = groundY - 20;
         
-        // Основание фонтана (белый мрамор)
-        const baseGradient = ctx.createRadialGradient(x, y, 0, x, y, 80);
+        // Тень
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(x, fountainY + 10, 70, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Основание (белый мрамор)
+        const baseGradient = ctx.createLinearGradient(x - 60, fountainY - 40, x + 60, fountainY + 10);
         baseGradient.addColorStop(0, '#ffffff');
         baseGradient.addColorStop(0.5, '#e8e8e8');
         baseGradient.addColorStop(1, '#d0d0d0');
-        
         ctx.fillStyle = baseGradient;
         ctx.beginPath();
-        ctx.ellipse(x, y, 80, 40, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, fountainY, 60, 25, 0, 0, Math.PI * 2);
         ctx.fill();
         
-        // Тень под фонтаном
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-        ctx.beginPath();
-        ctx.ellipse(x, y + 5, 85, 45, 0, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Чаша фонтана (внутренняя)
+        // Чаша (внутренняя)
         ctx.fillStyle = '#b8d4e8';
         ctx.beginPath();
-        ctx.ellipse(x, y, 60, 30, 0, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Анимация воды (струи)
-        this._drawFountainWater(x, y);
-        
-        // Верхняя чаша
-        ctx.fillStyle = '#f0f0f0';
-        ctx.beginPath();
-        ctx.ellipse(x, y - 20, 30, 15, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, fountainY - 5, 50, 20, 0, 0, Math.PI * 2);
         ctx.fill();
         
         // Центральная колонна
+        ctx.fillStyle = '#f0f0f0';
+        ctx.fillRect(x - 10, fountainY - 50, 20, 50);
+        
+        // Верхняя чаша
         ctx.fillStyle = '#e8e8e8';
-        ctx.fillRect(x - 8, y - 40, 16, 40);
+        ctx.beginPath();
+        ctx.ellipse(x, fountainY - 50, 30, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Анимация воды (струи)
+        this._drawFountainWater(ctx, x, fountainY - 50);
     },
     
-    _drawFountainWater: function(x, y) {
-        const ctx = this.ctx;
+    _drawFountainWater: function(ctx, x, y) {
+        const time = this.animationTime * 0.003;
         
-        // Анимированные струи воды
-        const time = this.fountainTime * 0.005;
-        
-        for (let i = 0; i < 8; i++) {
-            const angle = (i / 8) * Math.PI * 2 + time;
-            const distance = 20 + Math.sin(time * 2 + i) * 5;
+        // Струи воды
+        for (let i = 0; i < 12; i++) {
+            const angle = (i / 12) * Math.PI * 2 + time;
+            const distance = 15 + Math.sin(time * 2 + i) * 5;
             
             const waterX = x + Math.cos(angle) * distance;
-            const waterY = y - 30 + Math.sin(angle) * 10 - Math.abs(Math.sin(time * 3 + i)) * 15;
+            const waterY = y - 10 - Math.abs(Math.sin(time * 3 + i)) * 20;
             
-            // Капля воды
-            ctx.fillStyle = `rgba(135, 206, 235, ${0.6 + Math.sin(time + i) * 0.3})`;
+            // Капля
+            ctx.fillStyle = `rgba(135, 206, 235, ${0.7 + Math.sin(time + i) * 0.3})`;
             ctx.beginPath();
             ctx.arc(waterX, waterY, 3, 0, Math.PI * 2);
             ctx.fill();
         }
         
-        // Брызги в чаше
-        for (let i = 0; i < 20; i++) {
-            const angle = (i / 20) * Math.PI * 2;
-            const radius = 50 + Math.sin(time * 2 + i) * 10;
+        // Брызги
+        for (let i = 0; i < 15; i++) {
+            const angle = (i / 15) * Math.PI * 2;
+            const radius = 40 + Math.sin(time * 2 + i) * 8;
             
             const splashX = x + Math.cos(angle) * radius;
-            const splashY = y + Math.sin(angle) * (radius / 2);
+            const splashY = y + 10 + Math.sin(angle) * (radius / 3);
             
-            ctx.fillStyle = `rgba(135, 206, 235, ${0.3 + Math.random() * 0.3})`;
+            ctx.fillStyle = `rgba(135, 206, 235, ${0.4 + Math.random() * 0.3})`;
             ctx.beginPath();
             ctx.arc(splashX, splashY, 2, 0, Math.PI * 2);
             ctx.fill();
         }
     },
     
-    // ===== ОГРАЖДЕНИЯ =====
+    // Отрисовка ограждений
     _drawBarriers: function() {
         const ctx = this.ctx;
+        const groundY = this.canvas.height * 0.7;
         
         // Левая сторона: конусы
-        for (let i = 0; i < 5; i++) {
-            const y = 250 + i * 100;
-            this._drawCone(50, y);
+        for (let i = 0; i < 4; i++) {
+            const x = 80;
+            const y = groundY - 30 - i * 40;
+            this._drawCone(ctx, x, y);
         }
         
         // Правая сторона: барьеры
-        for (let i = 0; i < 5; i++) {
-            const y = 250 + i * 100;
-            this._drawBarrier(this.canvas.width - 50, y);
-        }
-        
-        // Цепочки между конусами слева
-        ctx.strokeStyle = '#ffa500';
-        ctx.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
-            const y1 = 250 + i * 100;
-            const y2 = 250 + (i + 1) * 100;
-            ctx.beginPath();
-            ctx.moveTo(50, y1);
-            ctx.lineTo(50, y2);
-            ctx.stroke();
+            const x = this.canvas.width - 80;
+            const y = groundY - 30 - i * 40;
+            this._drawBarrier(ctx, x, y);
         }
     },
     
-    _drawCone: function(x, y) {
-        const ctx = this.ctx;
-        
+    _drawCone: function(ctx, x, y) {
         // Тень
         ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
         ctx.beginPath();
-        ctx.ellipse(x, y + 25, 15, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, y + 25, 18, 6, 0, 0, Math.PI * 2);
         ctx.fill();
         
-        // Конус (оранжевый)
+        // Конус
         const coneGradient = ctx.createLinearGradient(x - 15, y - 20, x + 15, y + 20);
-        coneGradient.addColorStop(0, '#ff8c00');
-        coneGradient.addColorStop(1, '#ff6600');
-        
+        coneGradient.addColorStop(0, '#FF8C00');
+        coneGradient.addColorStop(1, '#FF6600');
         ctx.fillStyle = coneGradient;
         ctx.beginPath();
         ctx.moveTo(x, y - 20);
@@ -448,18 +523,16 @@ const Renderer = {
         ctx.fillRect(x - 12, y + 10, 24, 5);
     },
     
-    _drawBarrier: function(x, y) {
-        const ctx = this.ctx;
-        
+    _drawBarrier: function(ctx, x, y) {
         // Тень
         ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-        ctx.fillRect(x - 25, y + 20, 50, 10);
+        ctx.fillRect(x - 25, y + 20, 50, 8);
         
-        // Барьер (красно-белый)
+        // Барьер
         ctx.fillStyle = '#ff0000';
         ctx.fillRect(x - 20, y - 15, 40, 30);
         
-        // Белые полосы
+        // Белая полоса
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x - 20, y - 5, 40, 10);
         
@@ -469,75 +542,7 @@ const Renderer = {
         ctx.fillRect(x + 13, y + 15, 5, 10);
     },
     
-    // ===== УЛИЧНЫЕ ФОНАРИ =====
-    _drawStreetLights: function() {
-        const ctx = this.ctx;
-        const isNight = TimeManager.isNight();
-        
-        // 4 фонаря по верхней линии
-        const positions = [
-            {x: 200, y: 210},
-            {x: 500, y: 210},
-            {x: 866, y: 210},
-            {x: 1166, y: 210}
-        ];
-        
-        positions.forEach(pos => {
-            this._drawStreetLight(pos.x, pos.y, isNight);
-        });
-    },
-    
-    _drawStreetLight: function(x, y, isLit) {
-        const ctx = this.ctx;
-        
-        // Столб
-        ctx.fillStyle = '#4a4a4a';
-        ctx.fillRect(x - 3, y, 6, 80);
-        
-        // Основание
-        ctx.fillStyle = '#3a3a3a';
-        ctx.fillRect(x - 8, y + 80, 16, 5);
-        
-        // Плафон
-        ctx.fillStyle = '#5a5a5a';
-        ctx.beginPath();
-        ctx.arc(x, y, 10, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Свет (если ночь)
-        if (isLit) {
-            // Свечение
-            const lightGradient = ctx.createRadialGradient(x, y, 0, x, y, 100);
-            lightGradient.addColorStop(0, 'rgba(255, 255, 200, 0.8)');
-            lightGradient.addColorStop(0.5, 'rgba(255, 255, 150, 0.3)');
-            lightGradient.addColorStop(1, 'rgba(255, 255, 100, 0)');
-            
-            ctx.fillStyle = lightGradient;
-            ctx.beginPath();
-            ctx.arc(x, y, 100, 0, Math.PI * 2);
-            ctx.fill();
-            
-            // Лампочка
-            ctx.fillStyle = '#ffffcc';
-            ctx.beginPath();
-            ctx.arc(x, y, 6, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    },
-    
-    // ===== ЧАСТИЦЫ ПОГОДЫ =====
-    _initParticles: function() {
-        for (let i = 0; i < this.maxParticles; i++) {
-            this.particles.push({
-                x: Math.random() * this.canvas.width,
-                y: Math.random() * this.canvas.height,
-                speed: 2 + Math.random() * 3,
-                size: 1 + Math.random() * 2,
-                opacity: 0.3 + Math.random() * 0.7
-            });
-        }
-    },
-    
+    // Отрисовка частиц погоды
     _drawWeatherParticles: function(deltaTime) {
         const ctx = this.ctx;
         const weather = TimeManager.getCurrentWeather();
@@ -548,13 +553,13 @@ const Renderer = {
             // Обновление позиции
             if (weather === 'snow') {
                 particle.y += particle.speed * 0.5;
-                particle.x += Math.sin(particle.y * 0.01) * 0.5; // Покачивание
+                particle.x += Math.sin(particle.y * 0.01) * 0.5;
             } else if (weather === 'rain' || weather === 'storm') {
-                particle.y += particle.speed * 2;
-                particle.x += 1; // Наклон дождя
+                particle.y += particle.speed * 3;
+                particle.x += 2;
             }
             
-            // Сброс позиции при выходе за экран
+            // Сброс
             if (particle.y > this.canvas.height) {
                 particle.y = 0;
                 particle.x = Math.random() * this.canvas.width;
@@ -571,51 +576,29 @@ const Renderer = {
                 ctx.fill();
             } else if (weather === 'rain' || weather === 'storm') {
                 ctx.strokeStyle = `rgba(150, 200, 255, ${particle.opacity})`;
-                ctx.lineWidth = 1;
+                ctx.lineWidth = 1.5;
                 ctx.beginPath();
                 ctx.moveTo(particle.x, particle.y);
-                ctx.lineTo(particle.x + 2, particle.y + 10);
+                ctx.lineTo(particle.x + 3, particle.y + 15);
                 ctx.stroke();
             }
         });
         
-        // Туман (полупрозрачный слой)
+        // Туман
         if (weather === 'fog') {
-            ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
+            ctx.fillStyle = 'rgba(200, 200, 200, 0.4)';
             ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         }
     },
     
-    // ===== ОСВЕЩЕНИЕ =====
+    // Освещение
     _drawLightingOverlay: function() {
         const ctx = this.ctx;
-        const hour = TimeManager.getHour();
         
-        // Затемнение ночью
         if (TimeManager.isNight()) {
-            ctx.fillStyle = 'rgba(0, 0, 30, 0.4)';
+            ctx.fillStyle = 'rgba(0, 0, 30, 0.3)';
             ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         }
-        
-        // Легкое затемнение на рассвете/закате
-        if ((hour >= 5 && hour < 7) || (hour >= 18 && hour < 20)) {
-            ctx.fillStyle = 'rgba(50, 30, 50, 0.2)';
-            ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        }
-    },
-    
-    // ===== РЕГИСТРАЦИЯ ОБЪЕКТОВ (для Z-сортировки) =====
-    _registerObjects: function() {
-        // Фонтан
-        this.objects.push({
-            type: 'fountain',
-            x: this.canvas.width / 2,
-            y: this.canvas.height / 2,
-            width: 160,
-            height: 80
-        });
-        
-        // В будущем здесь будут персонажи, NPC и другие объекты
     }
 };
 
