@@ -15,73 +15,6 @@
             this.playerState.stamina = Math.max(0, Math.min(100, val));
         };
 
-        const hudMethodName = typeof HudManager.draw === 'function' ? 'draw' : 'render';
-        const origHudDraw = HudManager[hudMethodName].bind(HudManager);
-
-        HudManager[hudMethodName] = function (ctx) {
-            origHudDraw(ctx);
-
-            const radius = 21;
-            const colX = 1236;
-            const hungerY = 126;
-            const staminaY = 182;
-
-            const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
-                ctx.save();
-
-                ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
-                ctx.textAlign = 'right';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-                ctx.fillText(String(pct), cx - radius - 8, cy + 1);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText(String(pct), cx - radius - 9, cy);
-
-                ctx.beginPath();
-                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(10, 12, 16, 0.86)';
-                ctx.fill();
-
-                ctx.lineWidth = 3.2;
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-                ctx.stroke();
-
-                if (pct > 0) {
-                    const startA = -Math.PI / 2;
-                    const endA = startA + (Math.PI * 2) * (pct / 100);
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, radius, startA, endA);
-                    ctx.strokeStyle = colorHex;
-                    ctx.lineWidth = 3.4;
-                    ctx.lineCap = 'round';
-                    ctx.stroke();
-                }
-
-                ctx.fillStyle = '#ffffff';
-                if (kind === 'hunger') {
-                    ctx.beginPath();
-                    ctx.arc(cx, cy - 1, 7, Math.PI, 0);
-                    ctx.fill();
-                    ctx.fillRect(cx - 7.5, cy + 0.5, 15, 2.2);
-                    ctx.fillRect(cx - 6.5, cy + 4, 13, 2.5);
-                } else {
-                    ctx.beginPath();
-                    ctx.moveTo(cx + 1.5, cy - 8);
-                    ctx.lineTo(cx - 5, cy + 1);
-                    ctx.lineTo(cx - 0.5, cy + 1);
-                    ctx.lineTo(cx - 2, cy + 8.5);
-                    ctx.lineTo(cx + 5.5, cy - 1);
-                    ctx.lineTo(cx + 0.8, cy - 1);
-                    ctx.closePath();
-                    ctx.fill();
-                }
-                ctx.restore();
-            };
-
-            drawGaugeWithNum(colX, hungerY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
-            drawGaugeWithNum(colX, staminaY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
-        };
-
         PlayerManager._patchBotAndSceneRender();
 
         const canvas = document.getElementById('gameCanvas');
@@ -185,29 +118,15 @@
             }
         };
 
-        let lastStepTime = performance.now();
-        const stepLoop = (now) => {
-            const dt = Math.min(0.05, (now - lastStepTime) / 1000);
-            lastStepTime = now;
-            if (PlayerManager.punchTimer > 0) {
-                PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
-            }
-            PlayerManager.update(dt);
-            requestAnimationFrame(stepLoop);
-        };
-        requestAnimationFrame(stepLoop);
+        if (typeof VehicleManager !== 'undefined' && VehicleManager.drawSingleVehicle) {
+            VehicleManager.drawAll = function () {};
+        }
 
-        const renderMethodName = typeof Renderer.draw === 'function' ? 'draw' : (typeof Renderer.render === 'function' ? 'render' : 'renderFrame');
-        if (typeof Renderer[renderMethodName] === 'function') {
-            if (typeof VehicleManager !== 'undefined' && VehicleManager.drawSingleVehicle) {
-                VehicleManager.drawAll = function () {};
-            }
-            const origSceneDraw = Renderer[renderMethodName].bind(Renderer);
-            Renderer[renderMethodName] = function () {
-                origSceneDraw();
-                const ctx = this.ctx;
-                if (!ctx) return;
+        const hudMethodName = typeof HudManager.draw === 'function' ? 'draw' : 'render';
+        const origHudDraw = HudManager[hudMethodName].bind(HudManager);
 
+        HudManager[hudMethodName] = function (ctx) {
+            if (ctx) {
                 const drawQueue = [];
                 drawQueue.push({
                     y: PlayerManager.y,
@@ -238,12 +157,82 @@
                 for (let i = 0; i < drawQueue.length; i++) {
                     drawQueue[i].render();
                 }
+            }
 
-                if (typeof HudManager !== 'undefined' && typeof HudManager[hudMethodName] === 'function') {
-                    HudManager[hudMethodName](ctx);
+            origHudDraw(ctx);
+
+            const radius = 21;
+            const colX = 1198;
+            const hungerY = 126;
+            const staminaY = 182;
+
+            const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
+                ctx.save();
+
+                ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                ctx.fillText(String(pct), cx - radius - 8, cy + 1);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(String(pct), cx - radius - 9, cy);
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(10, 12, 16, 0.86)';
+                ctx.fill();
+
+                ctx.lineWidth = 3.2;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                ctx.stroke();
+
+                if (pct > 0) {
+                    const startA = -Math.PI / 2;
+                    const endA = startA + (Math.PI * 2) * (pct / 100);
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, radius, startA, endA);
+                    ctx.strokeStyle = colorHex;
+                    ctx.lineWidth = 3.4;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
                 }
+
+                ctx.fillStyle = '#ffffff';
+                if (kind === 'hunger') {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy - 1, 7, Math.PI, 0);
+                    ctx.fill();
+                    ctx.fillRect(cx - 7.5, cy + 0.5, 15, 2.2);
+                    ctx.fillRect(cx - 6.5, cy + 4, 13, 2.5);
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(cx + 1.5, cy - 8);
+                    ctx.lineTo(cx - 5, cy + 1);
+                    ctx.lineTo(cx - 0.5, cy + 1);
+                    ctx.lineTo(cx - 2, cy + 8.5);
+                    ctx.lineTo(cx + 5.5, cy - 1);
+                    ctx.lineTo(cx + 0.8, cy - 1);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
             };
-        }
+
+            drawGaugeWithNum(colX, hungerY, Math.round(this.playerState.hunger), '#f59e0b', 'hunger');
+            drawGaugeWithNum(colX, staminaY, Math.round(this.playerState.stamina), '#38bdf8', 'stamina');
+        };
+
+        let lastStepTime = performance.now();
+        const stepLoop = (now) => {
+            const dt = Math.min(0.05, (now - lastStepTime) / 1000);
+            lastStepTime = now;
+            if (PlayerManager.punchTimer > 0) {
+                PlayerManager.punchTimer = Math.max(0, PlayerManager.punchTimer - dt);
+            }
+            PlayerManager.update(dt);
+            requestAnimationFrame(stepLoop);
+        };
+        requestAnimationFrame(stepLoop);
 
         PlayerManager._hookCommands();
     };
