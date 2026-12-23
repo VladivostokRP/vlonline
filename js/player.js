@@ -398,6 +398,7 @@ const PlayerManager = {
     mood: 80,
     sleepDebt: 0,
     lastActiveTime: Date.now(),
+    isSleeping: false,
     equipment: {
         head_1: null,
         head_2: null,
@@ -561,32 +562,66 @@ const PlayerManager = {
     },
 
     _updateTiredness(dt, moving) {
+        // Усталость растёт от активных действий
         if (this.isRunning) {
             this.tiredness += 2.5 * dt;
         } else if (moving && this.speedNorm > 0.1) {
             this.tiredness += 0.4 * dt;
         }
 
+        // Прыжки сильно утомляют
         if (this.z > 0.5) {
             this.tiredness += 1.8 * dt;
         }
 
-        this.sleepDebt += dt * 0.05;
+        // Недосып накапливается со временем (медленно)
+        this.sleepDebt += dt * 0.02;
 
+        // Усталость влияет на настроение
         if (this.tiredness > 50) {
             this.mood -= 0.8 * dt;
         } else if (this.tiredness < 20) {
             this.mood += 0.3 * dt;
         }
 
-        if (!moving && this.z < 0.5) {
-            const restRate = this.sleepDebt > 2 ? 0.3 : 1.2;
-            this.tiredness = Math.max(0, this.tiredness - restRate * dt);
-            this.mood = Math.min(100, this.mood + 0.5 * dt);
+        // Восстановление ТОЛЬКО от сна или предметов (еда/кофе/энергетики)
+        // В покое почти не восстанавливается (минимально)
+        if (this.isSleeping) {
+            this.tiredness = Math.max(0, this.tiredness - 8 * dt);
+            this.sleepDebt = Math.max(0, this.sleepDebt - 0.5 * dt);
+            this.mood = Math.min(100, this.mood + 1.5 * dt);
+        } else if (!moving && this.z < 0.5) {
+            // Минимальное восстановление в покое (очень медленное)
+            this.tiredness = Math.max(0, this.tiredness - 0.1 * dt);
         }
 
+        // Ограничения
         this.tiredness = Math.max(0, Math.min(100, this.tiredness));
         this.mood = Math.max(0, Math.min(100, this.mood));
+    },
+
+    // Восстановление от еды (чуть-чуть)
+    restoreFromFood(amount) {
+        this.tiredness = Math.max(0, this.tiredness - amount);
+        this.mood = Math.min(100, this.mood + amount * 0.5);
+    },
+
+    // Восстановление от кофе/энергетиков
+    restoreFromCaffeine(amount) {
+        this.tiredness = Math.max(0, this.tiredness - amount);
+        this.mood = Math.min(100, this.mood + amount * 0.3);
+    },
+
+    // Сон (восстановление бодрости)
+    sleep() {
+        this.isSleeping = true;
+        this.tiredness = Math.max(0, this.tiredness - 50);
+        this.sleepDebt = Math.max(0, this.sleepDebt - 8);
+        this.mood = Math.min(100, this.mood + 30);
+        this.isSleeping = false;
+        if (typeof HudManager !== 'undefined') {
+            HudManager._addSystemMessage('* Вы поспали и чувствуете себя лучше (+50 бодрости)', '#86efac');
+        }
     },
 
     getActiveRenderEquipment() {
@@ -789,6 +824,15 @@ const PlayerManager = {
                             PlayerManager.tiredness = Math.max(0, Math.min(100, 100 - val));
                             HudManager._addSystemMessage('[Система] Бодрость: ' + Math.round(100 - PlayerManager.tiredness) + '%', '#86efac');
                         }
+                        return;
+                    }
+                    if (cmd === '/sleep') {
+                        PlayerManager.sleep();
+                        return;
+                    }
+                    if (cmd === '/coffee') {
+                        PlayerManager.restoreFromCaffeine(15);
+                        HudManager._addSystemMessage('[Система] Кофе бодрит! (+15 бодрости)', '#86efac');
                         return;
                     }
                     prevSlash(rawCommand);
