@@ -8,7 +8,6 @@ const CharacterRenderer = {
         const speedNorm = opts.speedNorm || 0;
         const isCrouch = Boolean(opts.isCrouch);
         const isRunning = Boolean(opts.isRunning);
-        const isAirborne = z > 0.5;
         const scale = opts.scale || 1.35;
         const eq = opts.equipment || {};
 
@@ -42,15 +41,11 @@ const CharacterRenderer = {
         ctx.translate(0, -z);
 
         const crouchOffset = isCrouch ? 11 : 0;
-
-        // Дыхание / idle покачивание корпуса (живёт даже когда стоит)
         const idleBreath = Math.sin(phase * 0.9) * (1 - speedNorm);
         const bounce = speedNorm > 0.05
             ? Math.abs(Math.sin(phase)) * (isRunning ? 3.5 : 2.0)
             : (0.9 + idleBreath * 1.1);
-
-        // Покачивание головы в стойке
-        const headBob = isAirborne ? 0 : Math.sin(phase * 0.7) * 0.6 * (1 - speedNorm);
+        const headBob = Math.sin(phase * 0.7) * 0.6 * (1 - speedNorm);
 
         const tilt = isSide ? sideSign * (isRunning ? 0.12 : 0.04) : 0;
         ctx.rotate(tilt);
@@ -59,28 +54,17 @@ const CharacterRenderer = {
         const shoulderY = -56 + crouchOffset - bounce;
         const headY = -72 + crouchOffset - bounce + headBob;
 
-        // Ноги: при ходьбе/беге качаются, в воздухе поджимаются, в стойке стоят
-        let legAmp = speedNorm * (isRunning ? 12 : 7.5);
-        let liftMul = isRunning ? 6 : 3.5;
-        if (isAirborne) {
-            legAmp = 4;
-            liftMul = 9;
-        }
+        const legAmp = speedNorm * (isRunning ? 12 : 7.5);
         const lLeg = Math.sin(phase) * legAmp;
         const rLeg = Math.sin(phase + Math.PI) * legAmp;
-        const lLift = (isAirborne ? 6 : Math.max(0, Math.sin(phase)) * speedNorm) * liftMul;
-        const rLift = (isAirborne ? 4 : Math.max(0, Math.sin(phase + Math.PI)) * speedNorm) * liftMul;
+        const lLift = Math.max(0, Math.sin(phase)) * speedNorm * (isRunning ? 6 : 3.5);
+        const rLift = Math.max(0, Math.sin(phase + Math.PI)) * speedNorm * (isRunning ? 6 : 3.5);
 
-        // Руки: при движении качаются, в стойке микро-покачивание (живость), в воздухе вверх
-        let armAmp = speedNorm * (isRunning ? 13 : 8);
+        const armAmp = speedNorm * (isRunning ? 13 : 8);
         const armIdle = (1 - speedNorm) * 2.4;
-        if (isAirborne) {
-            armAmp = 11;
-        } else if (armAmp < armIdle) {
-            armAmp = armIdle;
-        }
-        const lArm = Math.sin(phase + Math.PI) * armAmp;
-        const rArm = Math.sin(phase) * armAmp;
+        const finalArmAmp = Math.max(armAmp, armIdle);
+        const lArm = Math.sin(phase + Math.PI) * finalArmAmp;
+        const rArm = Math.sin(phase) * finalArmAmp;
 
         const renderLeg = (lr, swing, lift) => {
             const hx = isSide ? (lr * 2.2) : (lr * 5.8);
@@ -118,9 +102,8 @@ const CharacterRenderer = {
         const renderArm = (lr, swing, isFar) => {
             const sx = isSide ? (isFar ? -2.5 : 2.5) : (lr * 11.5);
             const sy = shoulderY + 3;
-            const upPull = isAirborne ? -10 : 0;
             const hx = isSide ? (sx + swing * sideSign) : (sx + lr * 2.2);
-            const hy = isSide ? (sy + 23 - Math.abs(swing) * 0.25 + upPull) : (sy + 23 + swing * 0.4 + upPull);
+            const hy = isSide ? (sy + 23 - Math.abs(swing) * 0.25) : (sy + 23 + swing * 0.4);
             const ex = (sx + hx) * 0.5 + (isSide ? -sideSign * 2 : lr * 1.8);
             const ey = (sy + hy) * 0.5;
             ctx.lineCap = 'round';
@@ -409,9 +392,12 @@ const PlayerManager = {
     showNick: true,
     punchTimer: 0,
     punchArmSide: 1,
-    _prevSpace: false,
-    _prevCtrl: false,
     _initialized: false,
+    _prevSpace: false,
+    tiredness: 0,
+    mood: 80,
+    sleepDebt: 0,
+    lastActiveTime: Date.now(),
     equipment: {
         head_1: null,
         head_2: null,
@@ -421,21 +407,27 @@ const PlayerManager = {
         legs: { id: 'jeans_black', name: 'Чёрные зауженные джинсы', color: '#1e2430', shade: '#131720', style: 'jeans' },
         shoes: { id: 'sneakers_dark', name: 'Тёмные кроссовки', color: '#111827', sole: '#f8fafc', style: 'sneakers' }
     },
+
     init() {
         if (this._initialized) return;
         this._initialized = true;
-        this._bindPunch();
         this._hookAll();
     },
+
     _isInputFocused() {
         const el = document.activeElement;
         if (!el) return false;
         const tag = el.tagName.toLowerCase();
         return (tag === 'input' || tag === 'textarea');
     },
+
     _isModalBlocking() {
         if (this._isInputFocused()) return true;
-        if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || (RadialMenu.isModalOpen && RadialMenu.isModalOpen()))) return true;
+        if (typeof RadialMenu !== 'undefined') {
+            if (RadialMenu.isOpen) return true;
+            if (RadialMenu.isModalOpen && RadialMenu.isModalOpen()) return true;
+            if (RadialMenu.activeModal && RadialMenu.activeModal.style.display === 'flex') return true;
+        }
         if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
         if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
         if (typeof InventoryManager !== 'undefined' && InventoryManager.isOpen) return true;
@@ -444,15 +436,7 @@ const PlayerManager = {
         if (typeof FactionMenu !== 'undefined' && FactionMenu.isOpen) return true;
         return false;
     },
-    _bindPunch() {
-        window.addEventListener('mousedown', (e) => {
-            if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !this._isModalBlocking()) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                this.triggerPunch();
-            }
-        }, true);
-    },
+
     jump() {
         if (this.z > 0.5) return;
         const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
@@ -463,60 +447,10 @@ const PlayerManager = {
         if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
             HudManager.setStamina(st - 8);
         }
+        this.lastActiveTime = Date.now();
+        this.tiredness = Math.min(100, this.tiredness + 5);
     },
-    triggerPunch() {
-        if (this.punchTimer > 0) return;
-        const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
-            ? HudManager.playerState.stamina
-            : 100;
-        if (st < 4) return;
-        this.punchTimer = 0.28;
-        this.punchArmSide = (this.punchArmSide === 1) ? -1 : 1;
-        if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
-            HudManager.setStamina(st - 4);
-        }
-        const dirOffsets = {
-            down: { dx: 0, dy: 38 },
-            up: { dx: 0, dy: -38 },
-            left: { dx: -42, dy: 0 },
-            right: { dx: 42, dy: 0 },
-            down_left: { dx: -30, dy: 26 },
-            down_right: { dx: 30, dy: 26 },
-            up_left: { dx: -30, dy: -26 },
-            up_right: { dx: 30, dy: -26 }
-        };
-        const off = dirOffsets[this.dir] || { dx: 0, dy: 38 };
-        const hitX = this.x + off.dx;
-        const hitY = this.y + off.dy;
-        if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
-            let targetBot = null;
-            let bestDist = 58;
-            for (let i = 0; i < BotManager.bots.length; i++) {
-                const b = BotManager.bots[i];
-                if (b.isDead) continue;
-                const d = Math.hypot(b.x - hitX, b.y - hitY);
-                if (d < bestDist) {
-                    bestDist = d;
-                    targetBot = b;
-                }
-            }
-            if (targetBot) {
-                if (typeof targetBot.hp !== 'number') targetBot.hp = 100;
-                const dmg = 18 + Math.floor(Math.random() * 8);
-                targetBot.hp = Math.max(0, targetBot.hp - dmg);
-                targetBot.hitFlash = 0.35;
-                targetBot.lastDmgText = '-' + dmg + ' HP';
-                targetBot.x += off.dx * 0.24;
-                targetBot.y += off.dy * 0.24;
-                if (targetBot.hp <= 0) {
-                    targetBot.isDead = true;
-                    if (typeof HudManager !== 'undefined') {
-                        HudManager._addSystemMessage('* ' + HudManager.playerState.name + ' нанёс решающий удар гражданину ' + targetBot.fullName + ' (0 HP)', '#f87171');
-                    }
-                }
-            }
-        }
-    },
+
     _checkCollision(nx, ny, z) {
         if (nx < 45 || nx > 1320 || ny < 295 || ny > 745) return true;
         const fdx = nx - 683;
@@ -534,21 +468,21 @@ const PlayerManager = {
         }
         return false;
     },
+
     update(dt) {
         if (this.punchTimer > 0) {
             this.punchTimer = Math.max(0, this.punchTimer - dt);
         }
+
         const k = window.__VL_KEYS || {};
         const blocked = this._isModalBlocking();
         let vx = 0;
         let vy = 0;
 
-        // Edge-trigger прыжка и ускорения (чтобы не срабатывали каждый кадр при зажатии)
+        // Edge-trigger для прыжка (только по нажатию, не зажатию)
         const spaceNow = Boolean(k.Space);
-        const ctrlNow = Boolean(k.ControlLeft || k.ControlRight);
         const spaceJustPressed = spaceNow && !this._prevSpace;
         this._prevSpace = spaceNow;
-        this._prevCtrl = ctrlNow;
 
         if (!blocked) {
             if (k.KeyW || k.ArrowUp) vy -= 1;
@@ -574,19 +508,25 @@ const PlayerManager = {
         }
 
         const wantCrouch = !blocked && Boolean(k.ShiftLeft || k.ShiftRight);
-        const wantSprint = !blocked && ctrlNow;
+        const wantSprint = !blocked && Boolean(k.ControlLeft || k.ControlRight);
         this.isCrouch = wantCrouch && this.z <= 0.5;
+
         const curStamina = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
             ? HudManager.playerState.stamina
             : 100;
         const curHunger = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.hunger === 'number')
             ? HudManager.playerState.hunger
             : 100;
+
         this.isRunning = moving && wantSprint && !this.isCrouch && curStamina > 2;
 
         let moveSpeed = 185;
         if (this.isCrouch) moveSpeed = 90;
         else if (this.isRunning) moveSpeed = 305;
+
+        // Влияние усталости на скорость
+        if (this.tiredness > 70) moveSpeed *= 0.7;
+        else if (this.tiredness > 50) moveSpeed *= 0.85;
 
         if (moving) {
             const stepX = vx * moveSpeed * dt;
@@ -614,17 +554,56 @@ const PlayerManager = {
             }
         }
 
+        // Система бодрости (усталость/настроение)
+        this._updateTiredness(dt, moving);
+
+        // Синхронизация с HUD
         if (typeof HudManager !== 'undefined' && HudManager.setStamina && HudManager.setHunger) {
-            if (this.isRunning) {
-                HudManager.setStamina(curStamina - 14 * dt);
-                HudManager.setHunger(curHunger - 2.4 * dt);
-            } else {
-                const regenRate = moving ? 6.5 : 13.5;
-                HudManager.setStamina(curStamina + regenRate * dt);
-                HudManager.setHunger(curHunger - 0.25 * dt);
-            }
+            // stamina теперь = 100 - tiredness (бодрость)
+            HudManager.setStamina(100 - this.tiredness);
+            // hunger теперь = mood (настроение)
+            HudManager.setHunger(this.mood);
         }
     },
+
+    _updateTiredness(dt, moving) {
+        const now = Date.now();
+        const timeSinceActive = (now - this.lastActiveTime) / 1000;
+
+        // Усталость растёт от активных действий
+        if (this.isRunning) {
+            this.tiredness += 2.5 * dt;
+        } else if (moving && this.speedNorm > 0.1) {
+            this.tiredness += 0.4 * dt;
+        }
+
+        // Прыжки сильно утомляют
+        if (this.z > 0.5) {
+            this.tiredness += 1.8 * dt;
+        }
+
+        // Недосып накапливается со временем
+        this.sleepDebt += dt * 0.05;
+
+        // Усталость влияет на настроение
+        if (this.tiredness > 50) {
+            this.mood -= 0.8 * dt;
+        } else if (this.tiredness < 20) {
+            this.mood += 0.3 * dt;
+        }
+
+        // Восстановление в покое
+        if (!moving && this.z < 0.5) {
+            const restRate = this.sleepDebt > 2 ? 0.3 : 1.2;
+            this.tiredness = Math.max(0, this.tiredness - restRate * dt);
+            this.mood = Math.min(100, this.mood + 0.5 * dt);
+        }
+
+        // Ограничения
+        this.tiredness = Math.max(0, Math.min(100, this.tiredness));
+        this.mood = Math.max(0, Math.min(100, this.mood));
+    },
+
     getActiveRenderEquipment() {
         const m = (typeof RadialMenu !== 'undefined') ? RadialMenu.playerMembership : null;
         if (m && m.factionId && m.uniformId) {
@@ -632,10 +611,12 @@ const PlayerManager = {
         }
         return this.equipment;
     },
+
     buildFactionUniformEquipment(factionId, uniformId) {
         if (factionId === 'hospital') {
             return {
-                head_1: null, head_2: null,
+                head_1: null,
+                head_2: null,
                 body_1: { color: '#bae6fd', style: 'tshirt' },
                 body_2: { color: '#f8fafc', shade: '#cbd5e1', style: 'hospital', hood: false, tieColor: '#0284c7' },
                 body_3: null,
@@ -677,7 +658,8 @@ const PlayerManager = {
             };
         }
         return {
-            head_1: null, head_2: null,
+            head_1: null,
+            head_2: null,
             body_1: { color: '#ffffff', style: 'tshirt' },
             body_2: { color: '#1e293b', shade: '#0f172a', style: 'suit', hood: false, tieColor: '#1d4ed8' },
             body_3: null,
@@ -685,6 +667,7 @@ const PlayerManager = {
             shoes: { color: '#090d16', sole: '#334155', style: 'shoes' }
         };
     },
+
     drawPlayer(ctx) {
         const eq = this.getActiveRenderEquipment();
         const punchProgress = this.punchTimer > 0 ? (1 - this.punchTimer / 0.28) : 0;
@@ -718,6 +701,7 @@ const PlayerManager = {
             ctx.restore();
         }
     },
+
     _hookAll() {
         const waitReady = () => {
             if (typeof Renderer === 'undefined' || typeof HudManager === 'undefined' || typeof Game === 'undefined') {
@@ -732,6 +716,7 @@ const PlayerManager = {
             HudManager.setStamina = function (val) {
                 this.playerState.stamina = Math.max(0, Math.min(100, val));
             };
+
             if (typeof BotManager !== 'undefined') {
                 const origSpawn = BotManager.spawnBot.bind(BotManager);
                 BotManager.spawnBot = function (customName) {
@@ -763,6 +748,7 @@ const PlayerManager = {
                     };
                     return bot;
                 };
+
                 BotManager.drawSingleBot = function (ctx, bot) {
                     if (typeof bot.hp !== 'number') bot.hp = 100;
                     if (bot.hitFlash > 0) bot.hitFlash = Math.max(0, bot.hitFlash - 0.02);
@@ -840,22 +826,26 @@ const PlayerManager = {
                     ctx.restore();
                 };
             }
+
             const origUpdate = Game.update.bind(Game);
             Game.update = function (deltaTime) {
                 origUpdate(deltaTime);
                 const dt = Math.max(0.001, Math.min((deltaTime || 16) / 1000, 0.05));
                 PlayerManager.update(dt);
             };
+
             const origRender = Renderer.render.bind(Renderer);
             Renderer.render = function (deltaTime) {
                 origRender(deltaTime);
                 const ctx = this.ctx;
                 if (!ctx) return;
                 PlayerManager.drawPlayer(ctx);
+
                 const radius = 21;
                 const colX = 1198;
                 const hungerY = 126;
                 const staminaY = 182;
+
                 const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
                     ctx.save();
                     ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
@@ -902,9 +892,11 @@ const PlayerManager = {
                     }
                     ctx.restore();
                 };
-                drawGaugeWithNum(colX, hungerY, Math.round(HudManager.playerState.hunger), '#f59e0b', 'hunger');
-                drawGaugeWithNum(colX, staminaY, Math.round(HudManager.playerState.stamina), '#38bdf8', 'stamina');
+
+                drawGaugeWithNum(colX, hungerY, Math.round(PlayerManager.mood), '#f59e0b', 'hunger');
+                drawGaugeWithNum(colX, staminaY, Math.round(100 - PlayerManager.tiredness), '#38bdf8', 'stamina');
             };
+
             if (HudManager._handleSlashCommand) {
                 const prevSlash = HudManager._handleSlashCommand.bind(HudManager);
                 HudManager._handleSlashCommand = function (rawCommand) {
@@ -913,16 +905,16 @@ const PlayerManager = {
                     if (cmd === '/hunger') {
                         const val = parseFloat(parts[1]);
                         if (!isNaN(val)) {
-                            HudManager.setHunger(val);
-                            HudManager._addSystemMessage('[Система] Сытость: ' + Math.round(HudManager.playerState.hunger) + '%', '#86efac');
+                            PlayerManager.mood = Math.max(0, Math.min(100, val));
+                            HudManager._addSystemMessage('[Система] Настроение: ' + Math.round(PlayerManager.mood) + '%', '#86efac');
                         }
                         return;
                     }
                     if (cmd === '/stamina') {
                         const val = parseFloat(parts[1]);
                         if (!isNaN(val)) {
-                            HudManager.setStamina(val);
-                            HudManager._addSystemMessage('[Система] Бодрость: ' + Math.round(HudManager.playerState.stamina) + '%', '#86efac');
+                            PlayerManager.tiredness = Math.max(0, Math.min(100, 100 - val));
+                            HudManager._addSystemMessage('[Система] Бодрость: ' + Math.round(100 - PlayerManager.tiredness) + '%', '#86efac');
                         }
                         return;
                     }
@@ -949,6 +941,7 @@ const PlayerManager = {
         waitReady();
     }
 };
+
 window.addEventListener('DOMContentLoaded', () => {
     PlayerManager.init();
 });
