@@ -99,11 +99,11 @@ const CharacterRenderer = {
             ctx.fillRect(fx - 5 + footDir * 2.5, fy - 0.5, 10.5, 2);
         };
 
-        const renderArm = (lr, swing, isFar) => {
+        const renderArm = (lr, swing, isFar, customX, customY) => {
             const sx = isSide ? (isFar ? -2.5 : 2.5) : (lr * 11.5);
             const sy = shoulderY + 3;
-            const hx = isSide ? (sx + swing * sideSign) : (sx + lr * 2.2);
-            const hy = isSide ? (sy + 23 - Math.abs(swing) * 0.25) : (sy + 23 + swing * 0.4);
+            const hx = customX !== undefined ? customX : (isSide ? (sx + swing * sideSign) : (sx + lr * 2.2));
+            const hy = customY !== undefined ? customY : (isSide ? (sy + 23 - Math.abs(swing) * 0.25) : (sy + 23 + swing * 0.4));
             const ex = (sx + hx) * 0.5 + (isSide ? -sideSign * 2 : lr * 1.8);
             const ey = (sy + hy) * 0.5;
             ctx.lineCap = 'round';
@@ -479,7 +479,6 @@ const PlayerManager = {
         let vx = 0;
         let vy = 0;
 
-        // Edge-trigger для прыжка (только по нажатию, не зажатию)
         const spaceNow = Boolean(k.Space);
         const spaceJustPressed = spaceNow && !this._prevSpace;
         this._prevSpace = spaceNow;
@@ -524,7 +523,6 @@ const PlayerManager = {
         if (this.isCrouch) moveSpeed = 90;
         else if (this.isRunning) moveSpeed = 305;
 
-        // Влияние усталости на скорость
         if (this.tiredness > 70) moveSpeed *= 0.7;
         else if (this.tiredness > 50) moveSpeed *= 0.85;
 
@@ -554,52 +552,39 @@ const PlayerManager = {
             }
         }
 
-        // Система бодрости (усталость/настроение)
         this._updateTiredness(dt, moving);
 
-        // Синхронизация с HUD
         if (typeof HudManager !== 'undefined' && HudManager.setStamina && HudManager.setHunger) {
-            // stamina теперь = 100 - tiredness (бодрость)
             HudManager.setStamina(100 - this.tiredness);
-            // hunger теперь = mood (настроение)
             HudManager.setHunger(this.mood);
         }
     },
 
     _updateTiredness(dt, moving) {
-        const now = Date.now();
-        const timeSinceActive = (now - this.lastActiveTime) / 1000;
-
-        // Усталость растёт от активных действий
         if (this.isRunning) {
             this.tiredness += 2.5 * dt;
         } else if (moving && this.speedNorm > 0.1) {
             this.tiredness += 0.4 * dt;
         }
 
-        // Прыжки сильно утомляют
         if (this.z > 0.5) {
             this.tiredness += 1.8 * dt;
         }
 
-        // Недосып накапливается со временем
         this.sleepDebt += dt * 0.05;
 
-        // Усталость влияет на настроение
         if (this.tiredness > 50) {
             this.mood -= 0.8 * dt;
         } else if (this.tiredness < 20) {
             this.mood += 0.3 * dt;
         }
 
-        // Восстановление в покое
         if (!moving && this.z < 0.5) {
             const restRate = this.sleepDebt > 2 ? 0.3 : 1.2;
             this.tiredness = Math.max(0, this.tiredness - restRate * dt);
             this.mood = Math.min(100, this.mood + 0.5 * dt);
         }
 
-        // Ограничения
         this.tiredness = Math.max(0, Math.min(100, this.tiredness));
         this.mood = Math.max(0, Math.min(100, this.mood));
     },
@@ -615,8 +600,7 @@ const PlayerManager = {
     buildFactionUniformEquipment(factionId, uniformId) {
         if (factionId === 'hospital') {
             return {
-                head_1: null,
-                head_2: null,
+                head_1: null, head_2: null,
                 body_1: { color: '#bae6fd', style: 'tshirt' },
                 body_2: { color: '#f8fafc', shade: '#cbd5e1', style: 'hospital', hood: false, tieColor: '#0284c7' },
                 body_3: null,
@@ -658,8 +642,7 @@ const PlayerManager = {
             };
         }
         return {
-            head_1: null,
-            head_2: null,
+            head_1: null, head_2: null,
             body_1: { color: '#ffffff', style: 'tshirt' },
             body_2: { color: '#1e293b', shade: '#0f172a', style: 'suit', hood: false, tieColor: '#1d4ed8' },
             body_3: null,
@@ -716,116 +699,6 @@ const PlayerManager = {
             HudManager.setStamina = function (val) {
                 this.playerState.stamina = Math.max(0, Math.min(100, val));
             };
-
-            if (typeof BotManager !== 'undefined') {
-                const origSpawn = BotManager.spawnBot.bind(BotManager);
-                BotManager.spawnBot = function (customName) {
-                    const bot = origSpawn(customName);
-                    bot.hp = 100;
-                    bot.isDead = false;
-                    bot.hitFlash = 0;
-                    bot.lastDmgText = '';
-                    const seed = bot.id || 101;
-                    const hairColors = ['#1c1917', '#3f2305', '#292524', '#78350f'];
-                    const topPalettes = [
-                        { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
-                        { color: '#374151', shade: '#1f2937', style: 'hoodie', hood: true },
-                        { color: '#7f1d1d', shade: '#450a0a', style: 'hoodie', hood: true },
-                        { color: '#1e3a8a', shade: '#172554', style: 'suit', hood: false, tieColor: '#dc2626' },
-                        { color: '#e2e8f0', shade: '#94a3b8', style: 'tshirt', hood: false }
-                    ];
-                    const legsPalettes = [
-                        { color: '#111827', shade: '#030712', style: 'jeans' },
-                        { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
-                        { color: '#27272a', shade: '#18181b', style: 'pants' }
-                    ];
-                    bot.visualStyle = {
-                        hair: hairColors[seed % hairColors.length],
-                        top: topPalettes[seed % topPalettes.length],
-                        legs: legsPalettes[seed % legsPalettes.length],
-                        hasCap: (seed % 4 === 0),
-                        hasGlasses: (seed % 5 === 0)
-                    };
-                    return bot;
-                };
-
-                BotManager.drawSingleBot = function (ctx, bot) {
-                    if (typeof bot.hp !== 'number') bot.hp = 100;
-                    if (bot.hitFlash > 0) bot.hitFlash = Math.max(0, bot.hitFlash - 0.02);
-                    const isSelected = (bot.id === this.selectedBotId);
-                    let eq = null;
-                    if (bot.factionId) {
-                        eq = PlayerManager.buildFactionUniformEquipment(bot.factionId, bot.uniformId || 'default');
-                    } else {
-                        const vs = bot.visualStyle || {
-                            hair: '#292524',
-                            top: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true },
-                            legs: { color: '#111827', shade: '#030712', style: 'jeans' }
-                        };
-                        eq = {
-                            head_1: vs.hasCap ? { color: '#18181b', style: 'cap' } : null,
-                            head_2: vs.hasGlasses ? { style: 'glasses' } : null,
-                            body_1: { color: '#f1f5f9', style: 'tshirt' },
-                            body_2: vs.top,
-                            body_3: null,
-                            legs: vs.legs,
-                            shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' }
-                        };
-                    }
-                    if (isSelected) {
-                        ctx.save();
-                        ctx.strokeStyle = '#38bdf8';
-                        ctx.lineWidth = 2.6;
-                        ctx.beginPath();
-                        ctx.ellipse(bot.x, bot.y + 3, 28, 11, 0, 0, Math.PI * 2);
-                        ctx.stroke();
-                        ctx.restore();
-                    }
-                    if (bot.isDead) {
-                        ctx.save();
-                        ctx.translate(bot.x, bot.y);
-                        ctx.rotate(Math.PI * 0.5);
-                        CharacterRenderer.drawHumanoid(ctx, {
-                            x: 0, y: 0, z: 0, dir: 'right', phase: 0, speedNorm: 0, scale: 1.44, equipment: eq
-                        });
-                        ctx.restore();
-                    } else {
-                        const hairCol = (bot.visualStyle && bot.visualStyle.hair) ? bot.visualStyle.hair : '#292524';
-                        CharacterRenderer.drawHumanoid(ctx, {
-                            x: bot.x, y: bot.y, z: 0, dir: bot.dir || 'down',
-                            phase: bot.animPhase || 0, speedNorm: bot.state === 'walk' ? 0.85 : 0,
-                            scale: 1.44, equipment: eq, hairColor: hairCol
-                        });
-                    }
-                    const topY = bot.isDead ? (bot.y - 30) : (bot.y - 128);
-                    ctx.save();
-                    ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
-                    ctx.textAlign = 'center';
-                    let label = bot.fullName + ' [' + bot.id + ']';
-                    if (bot.isDead) label += ' (Без сознания)';
-                    else if (bot.factionId && typeof FactionData !== 'undefined') {
-                        const f = FactionData.getFaction(bot.factionId);
-                        if (f) label = (bot.tag ? '[' + bot.tag + '] ' : '') + label + ' • ' + f.shortName;
-                    }
-                    ctx.fillStyle = 'rgba(0,0,0,0.78)';
-                    ctx.fillText(label, bot.x + 1, topY + 1);
-                    ctx.fillStyle = bot.isDead ? '#f87171' : (isSelected ? '#38bdf8' : '#e2e8f0');
-                    ctx.fillText(label, bot.x, topY);
-                    if (bot.hp < 100 && !bot.isDead) {
-                        const barW = 54;
-                        ctx.fillStyle = 'rgba(0,0,0,0.8)';
-                        ctx.fillRect(bot.x - barW * 0.5, topY - 14, barW, 6);
-                        ctx.fillStyle = bot.hp > 40 ? '#22c55e' : '#ef4444';
-                        ctx.fillRect(bot.x - barW * 0.5 + 1, topY - 13, (barW - 2) * (bot.hp / 100), 4);
-                    }
-                    if (bot.hitFlash > 0 && bot.lastDmgText) {
-                        ctx.fillStyle = '#fca5a5';
-                        ctx.font = '800 13px "Segoe UI", Arial, sans-serif';
-                        ctx.fillText(bot.lastDmgText, bot.x, topY - 22);
-                    }
-                    ctx.restore();
-                };
-            }
 
             const origUpdate = Game.update.bind(Game);
             Game.update = function (deltaTime) {
@@ -916,22 +789,6 @@ const PlayerManager = {
                             PlayerManager.tiredness = Math.max(0, Math.min(100, 100 - val));
                             HudManager._addSystemMessage('[Система] Бодрость: ' + Math.round(100 - PlayerManager.tiredness) + '%', '#86efac');
                         }
-                        return;
-                    }
-                    if (cmd === '/revive') {
-                        const id = parseInt(parts[1], 10);
-                        if (typeof BotManager !== 'undefined') {
-                            const bot = BotManager.getBotById(id);
-                            if (bot) {
-                                bot.hp = 100;
-                                bot.isDead = false;
-                                HudManager._addSystemMessage('[Медицина] Гражданин ' + bot.fullName + ' [' + bot.id + '] реанимирован.', '#86efac');
-                            }
-                        }
-                        return;
-                    }
-                    if (cmd === '/nick') {
-                        PlayerManager.showNick = !PlayerManager.showNick;
                         return;
                     }
                     prevSlash(rawCommand);
