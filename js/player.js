@@ -8,13 +8,13 @@ const CharacterRenderer = {
         const speedNorm = opts.speedNorm || 0;
         const isCrouch = Boolean(opts.isCrouch);
         const isRunning = Boolean(opts.isRunning);
+        const isAirborne = z > 0.5;
         const scale = opts.scale || 1.35;
         const eq = opts.equipment || {};
 
         const skinColor = opts.skinColor || '#f1c29b';
         const skinDark = opts.skinShadow || '#d49a6a';
         const hairColor = opts.hairColor || '#261a12';
-
         const legsSpec = eq.legs || { color: '#1e2430', shade: '#131720', style: 'jeans' };
         const shoesSpec = eq.shoes || { color: '#111827', sole: '#f8fafc', style: 'sneakers' };
         const body1Spec = eq.body_1 || { color: '#f8fafc', style: 'tshirt' };
@@ -42,24 +42,43 @@ const CharacterRenderer = {
         ctx.translate(0, -z);
 
         const crouchOffset = isCrouch ? 11 : 0;
+
+        // Дыхание / idle покачивание корпуса (живёт даже когда стоит)
+        const idleBreath = Math.sin(phase * 0.9) * (1 - speedNorm);
         const bounce = speedNorm > 0.05
             ? Math.abs(Math.sin(phase)) * (isRunning ? 3.5 : 2.0)
-            : Math.sin(phase * 0.5) * 0.8;
-        const tilt = isSide ? sideSign * (isRunning ? 0.12 : 0.04) : 0;
+            : (0.9 + idleBreath * 1.1);
 
+        // Покачивание головы в стойке
+        const headBob = isAirborne ? 0 : Math.sin(phase * 0.7) * 0.6 * (1 - speedNorm);
+
+        const tilt = isSide ? sideSign * (isRunning ? 0.12 : 0.04) : 0;
         ctx.rotate(tilt);
 
         const hipY = -28 + crouchOffset - bounce;
         const shoulderY = -56 + crouchOffset - bounce;
-        const headY = -72 + crouchOffset - bounce;
+        const headY = -72 + crouchOffset - bounce + headBob;
 
-        const legAmp = speedNorm * (isRunning ? 12 : 7.5);
+        // Ноги: при ходьбе/беге качаются, в воздухе поджимаются, в стойке стоят
+        let legAmp = speedNorm * (isRunning ? 12 : 7.5);
+        let liftMul = isRunning ? 6 : 3.5;
+        if (isAirborne) {
+            legAmp = 4;
+            liftMul = 9;
+        }
         const lLeg = Math.sin(phase) * legAmp;
         const rLeg = Math.sin(phase + Math.PI) * legAmp;
-        const lLift = Math.max(0, Math.sin(phase)) * speedNorm * (isRunning ? 6 : 3.5);
-        const rLift = Math.max(0, Math.sin(phase + Math.PI)) * speedNorm * (isRunning ? 6 : 3.5);
+        const lLift = (isAirborne ? 6 : Math.max(0, Math.sin(phase)) * speedNorm) * liftMul;
+        const rLift = (isAirborne ? 4 : Math.max(0, Math.sin(phase + Math.PI)) * speedNorm) * liftMul;
 
-        const armAmp = speedNorm * (isRunning ? 13 : 8);
+        // Руки: при движении качаются, в стойке микро-покачивание (живость), в воздухе вверх
+        let armAmp = speedNorm * (isRunning ? 13 : 8);
+        const armIdle = (1 - speedNorm) * 2.4;
+        if (isAirborne) {
+            armAmp = 11;
+        } else if (armAmp < armIdle) {
+            armAmp = armIdle;
+        }
         const lArm = Math.sin(phase + Math.PI) * armAmp;
         const rArm = Math.sin(phase) * armAmp;
 
@@ -69,10 +88,8 @@ const CharacterRenderer = {
             const fy = isSide ? (-2 - lift) : (-2 + swing * 0.45 - lift);
             const kx = (hx + fx) * 0.5 + (isCrouch ? (isSide ? sideSign * 6 : lr * 3) : (isSide ? sideSign * 2.5 : 0));
             const ky = (hipY + fy) * 0.5 + (isCrouch ? 3 : 0);
-
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
-
             ctx.strokeStyle = legsSpec.color;
             ctx.lineWidth = 8.2;
             ctx.beginPath();
@@ -80,7 +97,6 @@ const CharacterRenderer = {
             ctx.lineTo(kx, ky);
             ctx.lineTo(fx, fy - 2);
             ctx.stroke();
-
             if (legsSpec.stripe) {
                 ctx.strokeStyle = legsSpec.stripe;
                 ctx.lineWidth = 1.4;
@@ -90,13 +106,11 @@ const CharacterRenderer = {
                 ctx.lineTo(fx + lr * 2.4, fy - 3);
                 ctx.stroke();
             }
-
             const footDir = isSide ? sideSign : lr * 0.3;
             ctx.fillStyle = shoesSpec.color;
             ctx.beginPath();
             ctx.roundRect(fx - 5 + footDir * 2.5, fy - 4.5, 10.5, 5.5, 2.5);
             ctx.fill();
-
             ctx.fillStyle = shoesSpec.sole || '#ffffff';
             ctx.fillRect(fx - 5 + footDir * 2.5, fy - 0.5, 10.5, 2);
         };
@@ -104,11 +118,11 @@ const CharacterRenderer = {
         const renderArm = (lr, swing, isFar) => {
             const sx = isSide ? (isFar ? -2.5 : 2.5) : (lr * 11.5);
             const sy = shoulderY + 3;
+            const upPull = isAirborne ? -10 : 0;
             const hx = isSide ? (sx + swing * sideSign) : (sx + lr * 2.2);
-            const hy = isSide ? (sy + 23 - Math.abs(swing) * 0.25) : (sy + 23 + swing * 0.4);
+            const hy = isSide ? (sy + 23 - Math.abs(swing) * 0.25 + upPull) : (sy + 23 + swing * 0.4 + upPull);
             const ex = (sx + hx) * 0.5 + (isSide ? -sideSign * 2 : lr * 1.8);
             const ey = (sy + hy) * 0.5;
-
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.strokeStyle = isFar ? (body2Spec.shade || body2Spec.color) : body2Spec.color;
@@ -118,7 +132,6 @@ const CharacterRenderer = {
             ctx.lineTo(ex, ey);
             ctx.lineTo(hx, hy - 2);
             ctx.stroke();
-
             ctx.fillStyle = skinColor;
             ctx.beginPath();
             ctx.arc(hx, hy, 3.3, 0, Math.PI * 2);
@@ -128,7 +141,6 @@ const CharacterRenderer = {
         if (isSide) {
             renderArm(-sideSign, sideSign === 1 ? lArm : rArm, true);
         }
-
         if (isSide && sideSign === 1) {
             renderLeg(-1, lLeg, lLift);
             renderLeg(1, rLeg, rLift);
@@ -146,12 +158,10 @@ const CharacterRenderer = {
 
         const torsoW = isSide ? 14 : 22;
         const torsoH = (hipY - shoulderY) + 4;
-
         ctx.fillStyle = body1Spec.color || '#f8fafc';
         ctx.beginPath();
         ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6);
         ctx.fill();
-
         ctx.fillStyle = body2Spec.color;
         ctx.beginPath();
         ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6);
@@ -220,7 +230,6 @@ const CharacterRenderer = {
 
         ctx.fillStyle = skinDark;
         ctx.fillRect(-3, headY + 6, 6, 7);
-
         const hx = isSide ? sideSign * 1.2 : 0;
         ctx.fillStyle = skinColor;
         ctx.beginPath();
@@ -234,10 +243,8 @@ const CharacterRenderer = {
                 ctx.beginPath();
                 ctx.arc(ex, headY - 0.8, 1.4, 0, Math.PI * 2);
                 ctx.fill();
-
                 ctx.fillStyle = hairColor;
                 ctx.fillRect(ex - 2, headY - 3.6, 3.8, 1.3);
-
                 ctx.strokeStyle = skinDark;
                 ctx.lineWidth = 1.3;
                 ctx.beginPath();
@@ -245,7 +252,6 @@ const CharacterRenderer = {
                 ctx.lineTo(hx + sideSign * 10.2, headY + 1.8);
                 ctx.lineTo(hx + sideSign * 8.0, headY + 2.4);
                 ctx.stroke();
-
                 ctx.strokeStyle = '#9a5b44';
                 ctx.beginPath();
                 ctx.moveTo(hx + sideSign * 5.2, headY + 4.4);
@@ -257,17 +263,14 @@ const CharacterRenderer = {
                 ctx.arc(hx - 3.2, headY - 0.8, 1.8, 0, Math.PI * 2);
                 ctx.arc(hx + 3.2, headY - 0.8, 1.8, 0, Math.PI * 2);
                 ctx.fill();
-
                 ctx.fillStyle = '#0f172a';
                 ctx.beginPath();
                 ctx.arc(hx - 3.2, headY - 0.8, 1.1, 0, Math.PI * 2);
                 ctx.arc(hx + 3.2, headY - 0.8, 1.1, 0, Math.PI * 2);
                 ctx.fill();
-
                 ctx.fillStyle = hairColor;
                 ctx.fillRect(hx - 5.2, headY - 3.8, 3.8, 1.2);
                 ctx.fillRect(hx + 1.4, headY - 3.8, 3.8, 1.2);
-
                 ctx.strokeStyle = skinDark;
                 ctx.lineWidth = 1.2;
                 ctx.beginPath();
@@ -275,7 +278,6 @@ const CharacterRenderer = {
                 ctx.lineTo(hx - 0.8, headY + 2.2);
                 ctx.lineTo(hx + 0.9, headY + 2.3);
                 ctx.stroke();
-
                 ctx.strokeStyle = '#9a5b44';
                 ctx.lineWidth = 1.2;
                 ctx.beginPath();
@@ -283,7 +285,6 @@ const CharacterRenderer = {
                 ctx.lineTo(hx + 2.3, headY + 4.6);
                 ctx.stroke();
             }
-
             if (head2Spec && head2Spec.style === 'glasses') {
                 ctx.fillStyle = '#090d16';
                 if (isSide) {
@@ -366,13 +367,11 @@ const CharacterRenderer = {
             const len = Math.hypot(dx, dy) || 1;
             dx /= len;
             dy /= len;
-
             const reach = 14 + p * 32;
             const shX = (opts.punchSide || 1) * 9;
             const shY = shoulderY + 5;
             const fx = shX + dx * reach;
             const fy = shY + dy * reach;
-
             ctx.lineCap = 'round';
             ctx.strokeStyle = body2Spec.color || '#181b22';
             ctx.lineWidth = 7.0;
@@ -380,12 +379,10 @@ const CharacterRenderer = {
             ctx.moveTo(shX, shY);
             ctx.lineTo(fx, fy);
             ctx.stroke();
-
             ctx.fillStyle = skinColor;
             ctx.beginPath();
             ctx.arc(fx, fy, 4.4, 0, Math.PI * 2);
             ctx.fill();
-
             if (p > 0.5) {
                 ctx.strokeStyle = 'rgba(255,255,255,0.75)';
                 ctx.lineWidth = 2;
@@ -398,6 +395,7 @@ const CharacterRenderer = {
         ctx.restore();
     }
 };
+
 const PlayerManager = {
     x: 683,
     y: 635,
@@ -411,8 +409,9 @@ const PlayerManager = {
     showNick: true,
     punchTimer: 0,
     punchArmSide: 1,
+    _prevSpace: false,
+    _prevCtrl: false,
     _initialized: false,
-
     equipment: {
         head_1: null,
         head_2: null,
@@ -422,31 +421,29 @@ const PlayerManager = {
         legs: { id: 'jeans_black', name: 'Чёрные зауженные джинсы', color: '#1e2430', shade: '#131720', style: 'jeans' },
         shoes: { id: 'sneakers_dark', name: 'Тёмные кроссовки', color: '#111827', sole: '#f8fafc', style: 'sneakers' }
     },
-
     init() {
         if (this._initialized) return;
         this._initialized = true;
         this._bindPunch();
         this._hookAll();
     },
-
     _isInputFocused() {
         const el = document.activeElement;
         if (!el) return false;
         const tag = el.tagName.toLowerCase();
         return (tag === 'input' || tag === 'textarea');
     },
-
     _isModalBlocking() {
         if (this._isInputFocused()) return true;
-        if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || RadialMenu.activeModal)) return true;
+        if (typeof RadialMenu !== 'undefined' && (RadialMenu.isOpen || (RadialMenu.isModalOpen && RadialMenu.isModalOpen()))) return true;
         if (typeof GarageManager !== 'undefined' && GarageManager.isOpen) return true;
         if (typeof DocumentsUI !== 'undefined' && DocumentsUI.isOpen) return true;
         if (typeof InventoryManager !== 'undefined' && InventoryManager.isOpen) return true;
         if (typeof ClothingMenu !== 'undefined' && ClothingMenu.isOpen) return true;
+        if (typeof PhoneManager !== 'undefined' && PhoneManager.isOpen) return true;
+        if (typeof FactionMenu !== 'undefined' && FactionMenu.isOpen) return true;
         return false;
     },
-
     _bindPunch() {
         window.addEventListener('mousedown', (e) => {
             if (e.button === 0 && e.target && e.target.id === 'gameCanvas' && !this._isModalBlocking()) {
@@ -456,33 +453,28 @@ const PlayerManager = {
             }
         }, true);
     },
-
     jump() {
         if (this.z > 0.5) return;
         const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
             ? HudManager.playerState.stamina
             : 100;
         if (st < 8) return;
-
         this.vz = 7.8;
         if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
             HudManager.setStamina(st - 8);
         }
     },
-
     triggerPunch() {
         if (this.punchTimer > 0) return;
         const st = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
             ? HudManager.playerState.stamina
             : 100;
         if (st < 4) return;
-
         this.punchTimer = 0.28;
         this.punchArmSide = (this.punchArmSide === 1) ? -1 : 1;
         if (typeof HudManager !== 'undefined' && HudManager.setStamina) {
             HudManager.setStamina(st - 4);
         }
-
         const dirOffsets = {
             down: { dx: 0, dy: 38 },
             up: { dx: 0, dy: -38 },
@@ -496,7 +488,6 @@ const PlayerManager = {
         const off = dirOffsets[this.dir] || { dx: 0, dy: 38 };
         const hitX = this.x + off.dx;
         const hitY = this.y + off.dy;
-
         if (typeof BotManager !== 'undefined' && Array.isArray(BotManager.bots)) {
             let targetBot = null;
             let bestDist = 58;
@@ -509,7 +500,6 @@ const PlayerManager = {
                     targetBot = b;
                 }
             }
-
             if (targetBot) {
                 if (typeof targetBot.hp !== 'number') targetBot.hp = 100;
                 const dmg = 18 + Math.floor(Math.random() * 8);
@@ -518,7 +508,6 @@ const PlayerManager = {
                 targetBot.lastDmgText = '-' + dmg + ' HP';
                 targetBot.x += off.dx * 0.24;
                 targetBot.y += off.dy * 0.24;
-
                 if (targetBot.hp <= 0) {
                     targetBot.isDead = true;
                     if (typeof HudManager !== 'undefined') {
@@ -528,17 +517,14 @@ const PlayerManager = {
             }
         }
     },
-
     _checkCollision(nx, ny, z) {
         if (nx < 45 || nx > 1320 || ny < 295 || ny > 745) return true;
-
         const fdx = nx - 683;
         const fdy = (ny - 488) * 1.55;
         if (Math.hypot(fdx, fdy) < 92 && z < 24) return true;
-
-        if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.vehicles)) {
-            for (let i = 0; i < VehicleManager.vehicles.length; i++) {
-                const v = VehicleManager.vehicles[i];
+        if (typeof VehicleManager !== 'undefined' && Array.isArray(VehicleManager.spawnedVehicles)) {
+            for (let i = 0; i < VehicleManager.spawnedVehicles.length; i++) {
+                const v = VehicleManager.spawnedVehicles[i];
                 const halfW = (v.width || 135) * 0.42;
                 const halfH = (v.height || 54) * 0.34;
                 if (Math.abs(nx - v.x) < halfW && Math.abs(ny - v.y) < halfH && z < 28) {
@@ -548,23 +534,28 @@ const PlayerManager = {
         }
         return false;
     },
-
     update(dt) {
         if (this.punchTimer > 0) {
             this.punchTimer = Math.max(0, this.punchTimer - dt);
         }
-
         const k = window.__VL_KEYS || {};
         const blocked = this._isModalBlocking();
-
         let vx = 0;
         let vy = 0;
+
+        // Edge-trigger прыжка и ускорения (чтобы не срабатывали каждый кадр при зажатии)
+        const spaceNow = Boolean(k.Space);
+        const ctrlNow = Boolean(k.ControlLeft || k.ControlRight);
+        const spaceJustPressed = spaceNow && !this._prevSpace;
+        this._prevSpace = spaceNow;
+        this._prevCtrl = ctrlNow;
+
         if (!blocked) {
             if (k.KeyW || k.ArrowUp) vy -= 1;
             if (k.KeyS || k.ArrowDown) vy += 1;
             if (k.KeyA || k.ArrowLeft) vx -= 1;
             if (k.KeyD || k.ArrowRight) vx += 1;
-            if (k.Space) this.jump();
+            if (spaceJustPressed) this.jump();
         }
 
         const moving = (vx !== 0 || vy !== 0);
@@ -572,7 +563,6 @@ const PlayerManager = {
             const len = Math.hypot(vx, vy);
             vx /= len;
             vy /= len;
-
             if (vy < -0.35 && vx < -0.35) this.dir = 'up_left';
             else if (vy < -0.35 && vx > 0.35) this.dir = 'up_right';
             else if (vy > 0.35 && vx < -0.35) this.dir = 'down_left';
@@ -584,8 +574,7 @@ const PlayerManager = {
         }
 
         const wantCrouch = !blocked && Boolean(k.ShiftLeft || k.ShiftRight);
-        const wantSprint = !blocked && Boolean(k.ControlLeft || k.ControlRight);
-
+        const wantSprint = !blocked && ctrlNow;
         this.isCrouch = wantCrouch && this.z <= 0.5;
         const curStamina = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.stamina === 'number')
             ? HudManager.playerState.stamina
@@ -593,7 +582,6 @@ const PlayerManager = {
         const curHunger = (typeof HudManager !== 'undefined' && typeof HudManager.playerState.hunger === 'number')
             ? HudManager.playerState.hunger
             : 100;
-
         this.isRunning = moving && wantSprint && !this.isCrouch && curStamina > 2;
 
         let moveSpeed = 185;
@@ -603,14 +591,12 @@ const PlayerManager = {
         if (moving) {
             const stepX = vx * moveSpeed * dt;
             const stepY = vy * moveSpeed * 0.78 * dt;
-
             if (!this._checkCollision(this.x + stepX, this.y, this.z)) {
                 this.x += stepX;
             }
             if (!this._checkCollision(this.x, this.y + stepY, this.z)) {
                 this.y += stepY;
             }
-
             this.speedNorm = Math.min(1, this.speedNorm + dt * 7);
             const animRate = this.isRunning ? 13.5 : (this.isCrouch ? 6.2 : 8.8);
             this.phase += dt * animRate;
@@ -639,7 +625,6 @@ const PlayerManager = {
             }
         }
     },
-
     getActiveRenderEquipment() {
         const m = (typeof RadialMenu !== 'undefined') ? RadialMenu.playerMembership : null;
         if (m && m.factionId && m.uniformId) {
@@ -647,12 +632,10 @@ const PlayerManager = {
         }
         return this.equipment;
     },
-
     buildFactionUniformEquipment(factionId, uniformId) {
         if (factionId === 'hospital') {
             return {
-                head_1: null,
-                head_2: null,
+                head_1: null, head_2: null,
                 body_1: { color: '#bae6fd', style: 'tshirt' },
                 body_2: { color: '#f8fafc', shade: '#cbd5e1', style: 'hospital', hood: false, tieColor: '#0284c7' },
                 body_3: null,
@@ -694,8 +677,7 @@ const PlayerManager = {
             };
         }
         return {
-            head_1: null,
-            head_2: null,
+            head_1: null, head_2: null,
             body_1: { color: '#ffffff', style: 'tshirt' },
             body_2: { color: '#1e293b', shade: '#0f172a', style: 'suit', hood: false, tieColor: '#1d4ed8' },
             body_3: null,
@@ -703,11 +685,9 @@ const PlayerManager = {
             shoes: { color: '#090d16', sole: '#334155', style: 'shoes' }
         };
     },
-
     drawPlayer(ctx) {
         const eq = this.getActiveRenderEquipment();
         const punchProgress = this.punchTimer > 0 ? (1 - this.punchTimer / 0.28) : 0;
-
         CharacterRenderer.drawHumanoid(ctx, {
             x: this.x,
             y: this.y,
@@ -725,7 +705,6 @@ const PlayerManager = {
             skinShadow: '#d49a6a',
             hairColor: '#261a12'
         });
-
         if (this.showNick && typeof HudManager !== 'undefined') {
             const topY = this.y - this.z - (this.isCrouch ? 114 : 132);
             ctx.save();
@@ -739,24 +718,20 @@ const PlayerManager = {
             ctx.restore();
         }
     },
-
     _hookAll() {
         const waitReady = () => {
             if (typeof Renderer === 'undefined' || typeof HudManager === 'undefined' || typeof Game === 'undefined') {
                 setTimeout(waitReady, 20);
                 return;
             }
-
             if (typeof HudManager.playerState.hunger !== 'number') HudManager.playerState.hunger = 100;
             if (typeof HudManager.playerState.stamina !== 'number') HudManager.playerState.stamina = 100;
-
             HudManager.setHunger = function (val) {
                 this.playerState.hunger = Math.max(0, Math.min(100, val));
             };
             HudManager.setStamina = function (val) {
                 this.playerState.stamina = Math.max(0, Math.min(100, val));
             };
-
             if (typeof BotManager !== 'undefined') {
                 const origSpawn = BotManager.spawnBot.bind(BotManager);
                 BotManager.spawnBot = function (customName) {
@@ -788,11 +763,9 @@ const PlayerManager = {
                     };
                     return bot;
                 };
-
                 BotManager.drawSingleBot = function (ctx, bot) {
                     if (typeof bot.hp !== 'number') bot.hp = 100;
                     if (bot.hitFlash > 0) bot.hitFlash = Math.max(0, bot.hitFlash - 0.02);
-
                     const isSelected = (bot.id === this.selectedBotId);
                     let eq = null;
                     if (bot.factionId) {
@@ -813,7 +786,6 @@ const PlayerManager = {
                             shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' }
                         };
                     }
-
                     if (isSelected) {
                         ctx.save();
                         ctx.strokeStyle = '#38bdf8';
@@ -823,54 +795,36 @@ const PlayerManager = {
                         ctx.stroke();
                         ctx.restore();
                     }
-
                     if (bot.isDead) {
                         ctx.save();
                         ctx.translate(bot.x, bot.y);
                         ctx.rotate(Math.PI * 0.5);
                         CharacterRenderer.drawHumanoid(ctx, {
-                            x: 0,
-                            y: 0,
-                            z: 0,
-                            dir: 'right',
-                            phase: 0,
-                            speedNorm: 0,
-                            scale: 1.44,
-                            equipment: eq
+                            x: 0, y: 0, z: 0, dir: 'right', phase: 0, speedNorm: 0, scale: 1.44, equipment: eq
                         });
                         ctx.restore();
                     } else {
                         const hairCol = (bot.visualStyle && bot.visualStyle.hair) ? bot.visualStyle.hair : '#292524';
                         CharacterRenderer.drawHumanoid(ctx, {
-                            x: bot.x,
-                            y: bot.y,
-                            z: 0,
-                            dir: bot.dir || 'down',
-                            phase: bot.animPhase || 0,
-                            speedNorm: bot.state === 'walk' ? 0.85 : 0,
-                            scale: 1.44,
-                            equipment: eq,
-                            hairColor: hairCol
+                            x: bot.x, y: bot.y, z: 0, dir: bot.dir || 'down',
+                            phase: bot.animPhase || 0, speedNorm: bot.state === 'walk' ? 0.85 : 0,
+                            scale: 1.44, equipment: eq, hairColor: hairCol
                         });
                     }
-
                     const topY = bot.isDead ? (bot.y - 30) : (bot.y - 128);
                     ctx.save();
                     ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
                     ctx.textAlign = 'center';
-
                     let label = bot.fullName + ' [' + bot.id + ']';
                     if (bot.isDead) label += ' (Без сознания)';
                     else if (bot.factionId && typeof FactionData !== 'undefined') {
                         const f = FactionData.getFaction(bot.factionId);
                         if (f) label = (bot.tag ? '[' + bot.tag + '] ' : '') + label + ' • ' + f.shortName;
                     }
-
                     ctx.fillStyle = 'rgba(0,0,0,0.78)';
                     ctx.fillText(label, bot.x + 1, topY + 1);
                     ctx.fillStyle = bot.isDead ? '#f87171' : (isSelected ? '#38bdf8' : '#e2e8f0');
                     ctx.fillText(label, bot.x, topY);
-
                     if (bot.hp < 100 && !bot.isDead) {
                         const barW = 54;
                         ctx.fillStyle = 'rgba(0,0,0,0.8)';
@@ -878,7 +832,6 @@ const PlayerManager = {
                         ctx.fillStyle = bot.hp > 40 ? '#22c55e' : '#ef4444';
                         ctx.fillRect(bot.x - barW * 0.5 + 1, topY - 13, (barW - 2) * (bot.hp / 100), 4);
                     }
-
                     if (bot.hitFlash > 0 && bot.lastDmgText) {
                         ctx.fillStyle = '#fca5a5';
                         ctx.font = '800 13px "Segoe UI", Arial, sans-serif';
@@ -887,27 +840,22 @@ const PlayerManager = {
                     ctx.restore();
                 };
             }
-
             const origUpdate = Game.update.bind(Game);
             Game.update = function (deltaTime) {
                 origUpdate(deltaTime);
                 const dt = Math.max(0.001, Math.min((deltaTime || 16) / 1000, 0.05));
                 PlayerManager.update(dt);
             };
-
             const origRender = Renderer.render.bind(Renderer);
             Renderer.render = function (deltaTime) {
                 origRender(deltaTime);
                 const ctx = this.ctx;
                 if (!ctx) return;
-
                 PlayerManager.drawPlayer(ctx);
-
                 const radius = 21;
                 const colX = 1198;
                 const hungerY = 126;
                 const staminaY = 182;
-
                 const drawGaugeWithNum = (cx, cy, pct, colorHex, kind) => {
                     ctx.save();
                     ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
@@ -917,16 +865,13 @@ const PlayerManager = {
                     ctx.fillText(String(pct), cx - radius - 8, cy + 1);
                     ctx.fillStyle = '#ffffff';
                     ctx.fillText(String(pct), cx - radius - 9, cy);
-
                     ctx.beginPath();
                     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
                     ctx.fillStyle = 'rgba(10, 12, 16, 0.86)';
                     ctx.fill();
-
                     ctx.lineWidth = 3.2;
                     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
                     ctx.stroke();
-
                     if (pct > 0) {
                         const startA = -Math.PI / 2;
                         const endA = startA + (Math.PI * 2) * (pct / 100);
@@ -937,7 +882,6 @@ const PlayerManager = {
                         ctx.lineCap = 'round';
                         ctx.stroke();
                     }
-
                     ctx.fillStyle = '#ffffff';
                     if (kind === 'hunger') {
                         ctx.beginPath();
@@ -958,17 +902,14 @@ const PlayerManager = {
                     }
                     ctx.restore();
                 };
-
                 drawGaugeWithNum(colX, hungerY, Math.round(HudManager.playerState.hunger), '#f59e0b', 'hunger');
                 drawGaugeWithNum(colX, staminaY, Math.round(HudManager.playerState.stamina), '#38bdf8', 'stamina');
             };
-
             if (HudManager._handleSlashCommand) {
                 const prevSlash = HudManager._handleSlashCommand.bind(HudManager);
                 HudManager._handleSlashCommand = function (rawCommand) {
                     const parts = rawCommand.trim().split(/\s+/);
                     const cmd = parts[0].toLowerCase();
-
                     if (cmd === '/hunger') {
                         const val = parseFloat(parts[1]);
                         if (!isNaN(val)) {
@@ -1001,16 +942,13 @@ const PlayerManager = {
                         PlayerManager.showNick = !PlayerManager.showNick;
                         return;
                     }
-
                     prevSlash(rawCommand);
                 };
             }
         };
-
         waitReady();
     }
 };
-
 window.addEventListener('DOMContentLoaded', () => {
     PlayerManager.init();
 });
