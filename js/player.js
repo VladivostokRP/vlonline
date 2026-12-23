@@ -10,6 +10,8 @@ const CharacterRenderer = {
         const isRunning = Boolean(opts.isRunning);
         const scale = opts.scale || 1.35;
         const eq = opts.equipment || {};
+        const animState = opts.animState || null;
+        const animProgress = opts.animProgress || 0;
 
         const skinColor = opts.skinColor || '#f1c29b';
         const skinDark = opts.skinShadow || '#d49a6a';
@@ -121,9 +123,131 @@ const CharacterRenderer = {
             ctx.fill();
         };
 
-        if (isSide) {
-            renderArm(-sideSign, sideSign === 1 ? lArm : rArm, true);
+        // Обработка анимационных состояний
+        let leftArmX, leftArmY, rightArmX, rightArmY;
+        let bodyOffsetY = 0;
+        let bodyRotation = 0;
+
+        if (animState === 'surrender') {
+            // Руки вверх
+            leftArmX = -12;
+            leftArmY = headY - 15;
+            rightArmX = 12;
+            rightArmY = headY - 15;
+        } else if (animState === 'salute') {
+            // Правая рука к голове
+            leftArmX = undefined;
+            leftArmY = undefined;
+            rightArmX = sideSign * 8;
+            rightArmY = headY - 5;
+        } else if (animState === 'kpc' || animState === 'show_doc') {
+            // Две руки перед собой
+            leftArmX = -8;
+            leftArmY = shoulderY + 15;
+            rightArmX = 8;
+            rightArmY = shoulderY + 15;
+        } else if (animState === 'frisk') {
+            // Прохлопывание
+            const friskPhase = animProgress;
+            const zones = [
+                { x: 0, y: headY - 10 },
+                { x: 0, y: shoulderY + 10 },
+                { x: 0, y: hipY },
+                { x: 0, y: hipY + 20 }
+            ];
+            const zoneIdx = Math.floor(friskPhase * zones.length);
+            const zone = zones[Math.min(zoneIdx, zones.length - 1)];
+            leftArmX = zone.x - 10;
+            leftArmY = zone.y;
+            rightArmX = zone.x + 10;
+            rightArmY = zone.y;
+        } else if (animState === 'handshake') {
+            // Правая рука вытянута
+            leftArmX = undefined;
+            leftArmY = undefined;
+            rightArmX = 25;
+            rightArmY = shoulderY + 15;
+        } else if (animState === 'kiss') {
+            // Наклон, руки на бёдрах
+            bodyOffsetY = 5;
+            bodyRotation = sideSign * 0.15;
+            leftArmX = -15;
+            leftArmY = hipY + 5;
+            rightArmX = 15;
+            rightArmY = hipY + 5;
+        } else if (animState === 'wave') {
+            // Махание рукой
+            const waveOffset = Math.sin(phase * 8) * 10;
+            leftArmX = undefined;
+            leftArmY = undefined;
+            rightArmX = 20 + waveOffset;
+            rightArmY = shoulderY - 10;
+        } else if (animState === 'clap') {
+            // Хлопки
+            const clapOffset = Math.abs(Math.sin(phase * 10)) * 8;
+            leftArmX = -clapOffset;
+            leftArmY = shoulderY + 15;
+            rightArmX = clapOffset;
+            rightArmY = shoulderY + 15;
+        } else if (animState === 'think') {
+            // Рука к подбородку
+            leftArmX = undefined;
+            leftArmY = undefined;
+            rightArmX = 8;
+            rightArmY = headY + 5;
+        } else if (animState === 'point') {
+            // Указание
+            leftArmX = undefined;
+            leftArmY = undefined;
+            rightArmX = 30;
+            rightArmY = shoulderY + 10;
+        } else if (animState === 'dance') {
+            // Танец
+            const danceOffset = Math.sin(phase * 6) * 15;
+            leftArmX = -20 + danceOffset;
+            leftArmY = shoulderY - 5;
+            rightArmX = 20 - danceOffset;
+            rightArmY = shoulderY - 5;
+            bodyOffsetY = Math.abs(Math.sin(phase * 3)) * 8;
+        } else if (animState === 'sit') {
+            // Сидит
+            bodyOffsetY = 15;
+            leftArmX = -10;
+            leftArmY = hipY + 15;
+            rightArmX = 10;
+            rightArmY = hipY + 15;
+        } else if (animState === 'lie' || animState === 'sleep') {
+            // Лежит
+            bodyRotation = Math.PI * 0.5;
+            leftArmX = -15;
+            leftArmY = hipY + 10;
+            rightArmX = 15;
+            rightArmY = hipY + 10;
         }
+
+        if (bodyOffsetY !== 0 || bodyRotation !== 0) {
+            ctx.translate(0, bodyOffsetY);
+            ctx.rotate(bodyRotation);
+        }
+
+        if (isSide) {
+            if (leftArmX !== undefined && rightArmX !== undefined) {
+                renderArm(-1, 0, false, leftArmX, leftArmY);
+                renderArm(1, 0, false, rightArmX, rightArmY);
+            } else {
+                renderArm(-sideSign, sideSign === 1 ? lArm : rArm, true);
+                renderArm(sideSign, sideSign === 1 ? rArm : lArm, false, rightArmX, rightArmY);
+            }
+        } else {
+            if (leftArmX !== undefined && rightArmX !== undefined) {
+                renderArm(-1, 0, false, leftArmX, leftArmY);
+                renderArm(1, 0, false, rightArmX, rightArmY);
+            } else {
+                renderArm(-1, lArm, false);
+                renderArm(1, rArm, false);
+            }
+        }
+
         if (isSide && sideSign === 1) {
             renderLeg(-1, lLeg, lLift);
             renderLeg(1, rLeg, rLift);
@@ -332,49 +456,6 @@ const CharacterRenderer = {
             }
         }
 
-        if (!isSide) {
-            renderArm(-1, lArm, false);
-            renderArm(1, rArm, false);
-        } else {
-            renderArm(sideSign, sideSign === 1 ? rArm : lArm, false);
-        }
-
-        if (opts.punchProgress && opts.punchProgress > 0) {
-            const p = Math.sin(opts.punchProgress * Math.PI);
-            let dx = 0;
-            let dy = 0;
-            if (dir === 'right' || dir === 'down_right' || dir === 'up_right') dx = 1;
-            else if (dir === 'left' || dir === 'down_left' || dir === 'up_left') dx = -1;
-            if (dir === 'down' || dir === 'down_left' || dir === 'down_right') dy = 0.7;
-            else if (dir === 'up' || dir === 'up_left' || dir === 'up_right') dy = -0.7;
-            const len = Math.hypot(dx, dy) || 1;
-            dx /= len;
-            dy /= len;
-            const reach = 14 + p * 32;
-            const shX = (opts.punchSide || 1) * 9;
-            const shY = shoulderY + 5;
-            const fx = shX + dx * reach;
-            const fy = shY + dy * reach;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = body2Spec.color || '#181b22';
-            ctx.lineWidth = 7.0;
-            ctx.beginPath();
-            ctx.moveTo(shX, shY);
-            ctx.lineTo(fx, fy);
-            ctx.stroke();
-            ctx.fillStyle = skinColor;
-            ctx.beginPath();
-            ctx.arc(fx, fy, 4.4, 0, Math.PI * 2);
-            ctx.fill();
-            if (p > 0.5) {
-                ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(fx, fy, 9, 0, Math.PI * 2);
-                ctx.stroke();
-            }
-        }
-
         ctx.restore();
     }
 };
@@ -562,57 +643,46 @@ const PlayerManager = {
     },
 
     _updateTiredness(dt, moving) {
-        // Усталость растёт от активных действий
         if (this.isRunning) {
             this.tiredness += 2.5 * dt;
         } else if (moving && this.speedNorm > 0.1) {
             this.tiredness += 0.4 * dt;
         }
 
-        // Прыжки сильно утомляют
         if (this.z > 0.5) {
             this.tiredness += 1.8 * dt;
         }
 
-        // Недосып накапливается со временем (медленно)
         this.sleepDebt += dt * 0.02;
 
-        // Усталость влияет на настроение
         if (this.tiredness > 50) {
             this.mood -= 0.8 * dt;
         } else if (this.tiredness < 20) {
             this.mood += 0.3 * dt;
         }
 
-        // Восстановление ТОЛЬКО от сна или предметов (еда/кофе/энергетики)
-        // В покое почти не восстанавливается (минимально)
         if (this.isSleeping) {
             this.tiredness = Math.max(0, this.tiredness - 8 * dt);
             this.sleepDebt = Math.max(0, this.sleepDebt - 0.5 * dt);
             this.mood = Math.min(100, this.mood + 1.5 * dt);
         } else if (!moving && this.z < 0.5) {
-            // Минимальное восстановление в покое (очень медленное)
             this.tiredness = Math.max(0, this.tiredness - 0.1 * dt);
         }
 
-        // Ограничения
         this.tiredness = Math.max(0, Math.min(100, this.tiredness));
         this.mood = Math.max(0, Math.min(100, this.mood));
     },
 
-    // Восстановление от еды (чуть-чуть)
     restoreFromFood(amount) {
         this.tiredness = Math.max(0, this.tiredness - amount);
         this.mood = Math.min(100, this.mood + amount * 0.5);
     },
 
-    // Восстановление от кофе/энергетиков
     restoreFromCaffeine(amount) {
         this.tiredness = Math.max(0, this.tiredness - amount);
         this.mood = Math.min(100, this.mood + amount * 0.3);
     },
 
-    // Сон (восстановление бодрости)
     sleep() {
         this.isSleeping = true;
         this.tiredness = Math.max(0, this.tiredness - 50);
