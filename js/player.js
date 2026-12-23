@@ -1,3 +1,5 @@
+// js/player.js v9.0 — единый модуль: персонаж + женщины + анимации + боты + botset + z-order + бодрость
+
 const CharacterRenderer = {
     drawHumanoid(ctx, opts) {
         const x = opts.x, y = opts.y, z = opts.z || 0;
@@ -11,7 +13,7 @@ const CharacterRenderer = {
         const animState = opts.animState || null;
         const animProgress = opts.animProgress || 0;
         const gender = opts.gender || 'male';
-        const hairstyle = opts.hairstyle || 'short';
+        const hairstyle = opts.hairstyle || (gender === 'female' ? 'long' : 'short');
         const cuffed = Boolean(opts.cuffed);
         const tX = opts.targetX, tY = opts.targetY;
 
@@ -141,24 +143,37 @@ const CharacterRenderer = {
 
         const torsoW = isSide ? 14 : 22;
         const torsoH = (hipY - shoulderY) + 4;
-        ctx.fillStyle = body1Spec.color || '#f8fafc';
-        ctx.beginPath(); ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6); ctx.fill();
-        ctx.fillStyle = body2Spec.color;
-        ctx.beginPath(); ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6); ctx.fill();
 
-        // Женская грудь
-        if (gender === 'female' && !lying && !isBack) {
-            const breastY = shoulderY + 12;
-            const breastR = 6;
+        if (gender === 'female' && !isSide && !lying) {
+            const waistW = torsoW * 0.78;
+            const hipW = torsoW * 1.05;
+            const bustY = shoulderY + 10;
+            const bustR = 6.5;
             ctx.fillStyle = body2Spec.color;
-            ctx.beginPath(); ctx.arc(-6, breastY, breastR, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(6, breastY, breastR, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = 'rgba(0,0,0,0.15)';
-            ctx.beginPath(); ctx.arc(-6, breastY + 1, breastR * 0.7, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(6, breastY + 1, breastR * 0.7, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(-torsoW * 0.5, shoulderY);
+            ctx.quadraticCurveTo(-waistW * 0.5, (shoulderY + hipY) * 0.5, -hipW * 0.5, hipY);
+            ctx.lineTo(hipW * 0.5, hipY);
+            ctx.quadraticCurveTo(waistW * 0.5, (shoulderY + hipY) * 0.5, torsoW * 0.5, shoulderY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = body2Spec.color;
+            ctx.beginPath(); ctx.ellipse(-6, bustY, bustR, bustR * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(6, bustY, bustR, bustR * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(0,0,0,0.18)';
+            ctx.beginPath(); ctx.ellipse(-6, bustY + 2, bustR * 0.85, bustR * 0.5, 0, 0, Math.PI); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(6, bustY + 2, bustR * 0.85, bustR * 0.5, 0, 0, Math.PI); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            ctx.beginPath(); ctx.ellipse(-6, bustY - 2, bustR * 0.5, bustR * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(6, bustY - 2, bustR * 0.5, bustR * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillStyle = body1Spec.color || '#f8fafc';
+            ctx.beginPath(); ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6); ctx.fill();
+            ctx.fillStyle = body2Spec.color;
+            ctx.beginPath(); ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6); ctx.fill();
         }
 
-        if (!isBack && !isSide && !lying) {
+        if (!isBack && !isSide && !lying && gender !== 'female') {
             if (body2Spec.style === 'suit' || body2Spec.style === 'uniform' || body2Spec.style === 'hospital') {
                 ctx.fillStyle = '#ffffff'; ctx.beginPath();
                 ctx.moveTo(-4, shoulderY); ctx.lineTo(4, shoulderY); ctx.lineTo(0, shoulderY + 13); ctx.closePath(); ctx.fill();
@@ -213,34 +228,124 @@ const CharacterRenderer = {
             }
         }
 
-        // Женские прически
+        ctx.fillStyle = hairColor;
         if (gender === 'female') {
-            ctx.fillStyle = hairColor;
             if (hairstyle === 'long') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.fillRect(hx - 9, headY - 1, 18, 25);
-                ctx.beginPath(); ctx.moveTo(hx - 9, headY + 24); ctx.lineTo(hx + 9, headY + 24); ctx.lineTo(hx + 7, headY + 28); ctx.lineTo(hx - 7, headY + 28); ctx.fill();
-            } else if (hairstyle === 'wavy') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.fillRect(hx - 10, headY - 1, 20, 20);
-                ctx.beginPath(); ctx.moveTo(hx - 10, headY + 19); ctx.quadraticCurveTo(hx, headY + 24, hx + 10, headY + 19); ctx.fill();
-            } else if (hairstyle === 'bun') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(hx, headY - 14, 7, 0, Math.PI * 2); ctx.fill();
-            } else if (hairstyle === 'ponytail') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.moveTo(hx, headY - 10); ctx.quadraticCurveTo(hx + 15, headY + 5, hx + 12, headY + 20); ctx.lineTo(hx + 8, headY + 18); ctx.quadraticCurveTo(hx + 10, headY + 5, hx, headY - 8); ctx.fill();
-            } else if (hairstyle === 'braid') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.fillRect(hx - 3, headY - 10, 6, 28);
-                for (let i = 0; i < 4; i++) {
-                    ctx.fillRect(hx - 4, headY - 8 + i * 7, 8, 2);
+                if (isBack) {
+                    ctx.beginPath();
+                    ctx.moveTo(hx - 10, headY - 2);
+                    ctx.quadraticCurveTo(hx - 12, headY + 15, hx - 11, headY + 30);
+                    ctx.quadraticCurveTo(hx, headY + 34, hx + 11, headY + 30);
+                    ctx.quadraticCurveTo(hx + 12, headY + 15, hx + 10, headY - 2);
+                    ctx.quadraticCurveTo(hx, headY - 12, hx - 10, headY - 2);
+                    ctx.fill();
+                } else if (isSide) {
+                    ctx.beginPath();
+                    ctx.moveTo(hx - sideSign * 2, headY - 3);
+                    ctx.quadraticCurveTo(hx - sideSign * 12, headY + 5, hx - sideSign * 11, headY + 25);
+                    ctx.quadraticCurveTo(hx - sideSign * 6, headY + 28, hx - sideSign * 4, headY + 20);
+                    ctx.quadraticCurveTo(hx - sideSign * 5, headY + 5, hx - sideSign * 2, headY - 3);
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(hx, headY - 2.2, 9.2, Math.PI * 0.85, Math.PI * 2.15);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(hx - 9, headY - 2);
+                    ctx.quadraticCurveTo(hx - 11, headY + 12, hx - 9, headY + 22);
+                    ctx.quadraticCurveTo(hx - 6, headY + 24, hx - 5, headY + 18);
+                    ctx.quadraticCurveTo(hx - 6, headY + 5, hx - 7, headY - 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(hx + 9, headY - 2);
+                    ctx.quadraticCurveTo(hx + 11, headY + 12, hx + 9, headY + 22);
+                    ctx.quadraticCurveTo(hx + 6, headY + 24, hx + 5, headY + 18);
+                    ctx.quadraticCurveTo(hx + 6, headY + 5, hx + 7, headY - 2);
+                    ctx.fill();
                 }
+            } else if (hairstyle === 'wavy') {
+                if (isBack) {
+                    ctx.beginPath();
+                    ctx.moveTo(hx - 10, headY - 2);
+                    for (let i = 0; i <= 8; i++) {
+                        const t = i / 8;
+                        const wx = hx - 10 + t * 20;
+                        const wy = headY + 20 + Math.sin(t * Math.PI * 3) * 3;
+                        ctx.lineTo(wx, wy);
+                    }
+                    ctx.lineTo(hx + 10, headY - 2);
+                    ctx.quadraticCurveTo(hx, headY - 12, hx - 10, headY - 2);
+                    ctx.fill();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(hx, headY - 2.2, 9.5, Math.PI * 0.8, Math.PI * 2.2);
+                    ctx.fill();
+                    for (let s = -1; s <= 1; s += 2) {
+                        ctx.beginPath();
+                        ctx.moveTo(hx + s * 8, headY - 2);
+                        ctx.quadraticCurveTo(hx + s * 13, headY + 8, hx + s * 10, headY + 18);
+                        ctx.quadraticCurveTo(hx + s * 14, headY + 22, hx + s * 9, headY + 24);
+                        ctx.quadraticCurveTo(hx + s * 7, headY + 15, hx + s * 7, headY - 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (hairstyle === 'bun') {
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(hx, headY - 14, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 7.5, headY - 11, 15, 2);
+            } else if (hairstyle === 'ponytail') {
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 7, headY - 10, 14, 2);
+                ctx.fillStyle = hairColor;
+                ctx.beginPath();
+                ctx.moveTo(hx - 4, headY - 10);
+                ctx.quadraticCurveTo(hx + (isBack ? 0 : sideSign * 8), headY + 5, hx + (isBack ? 6 : sideSign * 12), headY + 22);
+                ctx.quadraticCurveTo(hx + (isBack ? 2 : sideSign * 8), headY + 24, hx + (isBack ? -2 : sideSign * 4), headY + 18);
+                ctx.quadraticCurveTo(hx + (isBack ? -2 : sideSign * 2), headY + 5, hx + 4, headY - 10);
+                ctx.fill();
+            } else if (hairstyle === 'braid') {
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 7, headY - 10, 14, 2);
+                ctx.fillStyle = hairColor;
+                for (let i = 0; i < 5; i++) {
+                    const by = headY - 8 + i * 6;
+                    const bw = 5 - i * 0.5;
+                    const offset = (i % 2 === 0 ? 1 : -1) * 2;
+                    ctx.beginPath();
+                    ctx.ellipse(hx + offset, by, bw, 3.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 3, headY + 22, 6, 2);
             } else {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.2, Math.PI * 0.85, Math.PI * 2.15);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(hx - 9, headY - 2);
+                ctx.quadraticCurveTo(hx - 10, headY + 8, hx - 8, headY + 12);
+                ctx.quadraticCurveTo(hx - 5, headY + 13, hx - 5, headY + 8);
+                ctx.quadraticCurveTo(hx - 6, headY + 2, hx - 7, headY - 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(hx + 9, headY - 2);
+                ctx.quadraticCurveTo(hx + 10, headY + 8, hx + 8, headY + 12);
+                ctx.quadraticCurveTo(hx + 5, headY + 13, hx + 5, headY + 8);
+                ctx.quadraticCurveTo(hx + 6, headY + 2, hx + 7, headY - 2);
+                ctx.fill();
             }
         } else {
-            ctx.fillStyle = hairColor;
             if (isBack || lying) { ctx.beginPath(); ctx.arc(hx, headY - 0.8, 9.1, 0, Math.PI * 2); ctx.fill(); }
             else if (isSide) { ctx.beginPath(); ctx.arc(hx - sideSign * 1.0, headY - 1.5, 9.0, Math.PI * 0.65, Math.PI * 2.15); ctx.closePath(); ctx.fill(); }
             else { ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.lineTo(hx + 8.8, headY - 1.5); ctx.quadraticCurveTo(hx, headY - 5.2, hx - 8.8, headY - 1.5); ctx.closePath(); ctx.fill(); }
@@ -303,6 +408,213 @@ const CharacterRenderer = {
         ctx.restore();
     }
 };
+
+const AnimationSystem = {
+    active: null,
+    catalog: {
+        idle: { name: 'Стойка смирно', duration: 0, loop: true },
+        dance: { name: 'Танец', duration: 8, loop: false },
+        lie: { name: 'Лежать', duration: 0, loop: true },
+        sleep: { name: 'Спать', duration: 0, loop: true },
+        sit: { name: 'Сидеть', duration: 0, loop: true },
+        salute: { name: 'Воинское приветствие', duration: 1.6, loop: false },
+        wave: { name: 'Помахать рукой', duration: 1.4, loop: false },
+        clap: { name: 'Хлопать', duration: 2.2, loop: false },
+        think: { name: 'Задуматься', duration: 2.6, loop: false },
+        point: { name: 'Указать', duration: 1.2, loop: false },
+        surrender: { name: 'Руки вверх', duration: 0, loop: true },
+        handshake: { name: 'Рукопожатие', duration: 1.6, loop: false, needsTarget: true },
+        kiss: { name: 'Поцеловать', duration: 2.4, loop: false, needsTarget: true },
+        kpc: { name: 'КПК (планшет)', duration: 2.4, loop: false },
+        show_doc: { name: 'Показать документ', duration: 1.8, loop: false },
+        frisk: { name: 'Обыск', duration: 3.5, loop: false, needsTarget: true },
+        handcuff: { name: 'Надеть наручники', duration: 2.0, loop: false, needsTarget: true }
+    },
+    start(id, target) {
+        if (!this.catalog[id]) return;
+        if (this.active && this.active.id === id) { this.stop(); return; }
+        this.active = { id, config: this.catalog[id], target: target || null, elapsed: 0 };
+    },
+    stop() { this.active = null; },
+    update(dt) {
+        if (!this.active) return;
+        this.active.elapsed += dt;
+        const c = this.active.config;
+        if (c.duration > 0 && this.active.elapsed >= c.duration) {
+            if (c.loop) this.active.elapsed = 0; else this.active = null;
+        }
+    },
+    getState() { return this.active ? this.active.id : null; },
+    getProgress() { return this.active && this.active.config.duration > 0 ? this.active.elapsed / this.active.config.duration : 0; },
+    getTarget() { return this.active ? this.active.target : null; }
+};
+
+const BotAI = {
+    _dirVec(d) {
+        const m = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0], down_left: [-0.7, 0.7], down_right: [0.7, 0.7], up_left: [-0.7, -0.7], up_right: [0.7, -0.7] };
+        return m[d] || [0, 1];
+    },
+    _ensureState(b) {
+        if (!b.patrolState) b.patrolState = { tx: b.x, ty: b.y, wait: 0, isWait: false, speed: 55 + Math.random() * 35 };
+        if (typeof b.animPhase !== 'number') b.animPhase = Math.random() * 6;
+    },
+    tick(dt) {
+        if (typeof BotManager === 'undefined' || !Array.isArray(BotManager.bots)) return;
+        const P = PlayerManager;
+        for (const b of BotManager.bots) {
+            this._ensureState(b);
+            if (b.isDead) { b.state = 'idle'; b.speedNorm = 0; continue; }
+            let tx = null, ty = null, walk = false;
+            if (b.isEscorted) {
+                const v = this._dirVec(P.dir);
+                tx = P.x - v[0] * 40; ty = P.y - v[1] * 40; walk = true;
+            } else if (b.patrol && !b.isCuffed) {
+                const ps = b.patrolState;
+                if (ps.isWait) { ps.wait -= dt; if (ps.wait <= 0) { ps.isWait = false; ps.tx = 120 + Math.random() * 1126; ps.ty = 330 + Math.random() * 360; } }
+                else {
+                    const d = Math.hypot(ps.tx - b.x, ps.ty - b.y);
+                    if (d < 18) { ps.isWait = true; ps.wait = 2 + Math.random() * 3; }
+                    else { tx = ps.tx; ty = ps.ty; walk = true; }
+                }
+            }
+            if (tx !== null && walk) {
+                const dx = tx - b.x, dy = ty - b.y, dd = Math.hypot(dx, dy) || 1;
+                const sp = b.isEscorted ? 175 : b.patrolState.speed;
+                b.x += (dx / dd) * sp * dt; b.y += (dy / dd) * sp * 0.78 * dt;
+                b.x = Math.max(60, Math.min(1306, b.x)); b.y = Math.max(310, Math.min(730, b.y));
+                if (dy < -0.35 && dx < -0.35) b.dir = 'up_left'; else if (dy < -0.35 && dx > 0.35) b.dir = 'up_right';
+                else if (dy > 0.35 && dx < -0.35) b.dir = 'down_left'; else if (dy > 0.35 && dx > 0.35) b.dir = 'down_right';
+                else if (dy < -0.5) b.dir = 'up'; else if (dy > 0.5) b.dir = 'down'; else if (dx < -0.5) b.dir = 'left'; else if (dx > 0.5) b.dir = 'right';
+                b.state = 'walk'; b.speedNorm = 0.85; b.animPhase += dt * 9;
+            } else {
+                b.state = 'idle'; b.speedNorm = 0; b.animPhase += dt * 2;
+            }
+        }
+    },
+    drawAll(ctx) {
+        if (typeof BotManager === 'undefined' || !Array.isArray(BotManager.bots)) return;
+        const sorted = [...BotManager.bots].sort((a, b) => a.y - b.y);
+        for (const b of sorted) this._drawBot(ctx, b);
+    },
+    _drawBot(ctx, b) {
+        let eq = null;
+        if (b.factionId) eq = PlayerManager.buildFactionUniformEquipment(b.factionId, b.uniformId || 'default');
+        else if (b.visualStyle) eq = b.visualStyle;
+        else eq = { head_1: null, head_2: null, body_1: { color: '#f1f5f9', style: 'tshirt' }, body_2: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true }, body_3: null, legs: { color: '#111827', shade: '#030712', style: 'jeans' }, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
+        const skin = (b.appearance && b.appearance.skinColor) || '#f1c29b';
+        const hair = (b.appearance && b.appearance.hairColor) || '#292524';
+        const gender = b.appearance && b.appearance.gender ? b.appearance.gender : 'male';
+        const hairstyle = b.appearance && b.appearance.hairstyle ? b.appearance.hairstyle : (gender === 'female' ? 'long' : 'short');
+        let animState = null;
+        if (b.isDead) animState = 'lie';
+        else if (b.isCuffed) animState = 'surrender';
+        CharacterRenderer.drawHumanoid(ctx, {
+            x: b.x, y: b.y, z: 0, dir: b.dir || 'down', phase: b.animPhase || 0, speedNorm: b.state === 'walk' ? 0.85 : 0,
+            scale: 1.44, equipment: eq, skinColor: skin, skinShadow: skin, hairColor: hair,
+            animState: animState, cuffed: b.isCuffed && !b.isDead,
+            gender: gender, hairstyle: hairstyle
+        });
+        const sel = (typeof BotManager !== 'undefined' && BotManager.selectedBotId === b.id);
+        if (sel) { ctx.save(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(b.x, b.y + 3, 28, 11, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+        const topY = b.isDead ? (b.y - 30) : (b.y - 128);
+        ctx.save(); ctx.font = '700 13px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
+        let label = b.fullName + ' [' + b.id + ']';
+        if (b.isDead) label += ' (Без сознания)';
+        else if (b.isCuffed) label += ' (Скован)';
+        else if (b.factionId && typeof FactionData !== 'undefined') { const f = FactionData.getFaction(b.factionId); if (f) label = (b.tag ? '[' + b.tag + '] ' : '') + label + ' • ' + f.shortName; }
+        ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillText(label, b.x + 1, topY + 1);
+        ctx.fillStyle = b.isDead ? '#f87171' : (sel ? '#38bdf8' : '#e2e8f0'); ctx.fillText(label, b.x, topY);
+        if (b.hp < 100 && !b.isDead) { const bw = 54; ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(b.x - bw * 0.5, topY - 14, bw, 6); ctx.fillStyle = b.hp > 40 ? '#22c55e' : '#ef4444'; ctx.fillRect(b.x - bw * 0.5 + 1, topY - 13, (bw - 2) * (b.hp / 100), 4); }
+        ctx.restore();
+    }
+};
+
+const BotSetManager = {
+    mode: 'idle', selectedBot: null, offX: 0, offY: 0, bannerTimer: 0,
+    enter() {
+        if (typeof BotManager === 'undefined' || BotManager.bots.length === 0) { HudManager._addSystemMessage('[BotSet] Нет ботов. Создайте: /bot Имя Фамилия', '#f87171'); return; }
+        this.mode = 'selecting'; this.bannerTimer = 20;
+        HudManager._addSystemMessage('[BotSet] Кликните по боту, затем зажмите ЛКМ для перемещения.', '#38bdf8');
+    },
+    cancel() { this.mode = 'idle'; this.selectedBot = null; },
+    update(dt) { if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0 && this.mode === 'selecting') this.mode = 'idle'; } },
+    renderBanner(ctx) {
+        if (this.mode !== 'selecting' && this.mode !== 'dragging') return;
+        const w = 1366, h = 768, gh = 155;
+        const gr = ctx.createLinearGradient(0, h - gh, 0, h);
+        gr.addColorStop(0, 'rgba(15,65,165,0)'); gr.addColorStop(0.45, 'rgba(22,88,215,0.58)'); gr.addColorStop(1, 'rgba(18,72,195,0.88)');
+        ctx.fillStyle = gr; ctx.fillRect(0, h - gh, w, gh);
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = '800 24px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('ВЫБЕРИТЕ БОТА ДЛЯ НАСТРОЙКИ', w * 0.5, h - 54);
+        ctx.font = '600 14px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = 'rgba(224,242,254,0.92)';
+        ctx.fillText(this.mode === 'dragging' ? 'Зажмите ЛКМ для перемещения | ESC — отмена' : 'Кликните по боту | ESC — отмена', w * 0.5, h - 28);
+    },
+    _find(mx, my) { if (typeof BotManager === 'undefined') return null; for (const b of BotManager.bots) if (Math.abs(mx - b.x) < 35 && Math.abs(my - (b.y - 40)) < 70) return b; return null; },
+    _bind() {
+        const wait = () => {
+            if (typeof Renderer === 'undefined' || !Renderer.canvas) { setTimeout(wait, 30); return; }
+            const cv = Renderer.canvas;
+            const toXY = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (1366 / r.width), y: (e.clientY - r.top) * (768 / r.height) }; };
+            cv.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || (this.mode !== 'selecting' && this.mode !== 'dragging')) return;
+                const p = toXY(e);
+                if (this.mode === 'selecting') { const b = this._find(p.x, p.y); if (b) { this.selectedBot = b; this.mode = 'dragging'; this.offX = p.x - b.x; this.offY = p.y - b.y; HudManager._addSystemMessage('[BotSet] Бот: ' + b.fullName + '. Тащите ЛКМ.', '#38bdf8'); } }
+            });
+            cv.addEventListener('mousemove', (e) => {
+                if (this.mode !== 'dragging' || !this.selectedBot) return;
+                const p = toXY(e);
+                this.selectedBot.x = Math.max(60, Math.min(1306, p.x - this.offX));
+                this.selectedBot.y = Math.max(310, Math.min(730, p.y - this.offY));
+            });
+            window.addEventListener('mouseup', () => { if (this.mode === 'dragging') { this.mode = 'editing'; this._openModal(); } });
+            window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (this.mode === 'selecting' || this.mode === 'dragging')) this.cancel(); });
+        };
+        wait();
+    },
+    _openModal() {
+        const b = this.selectedBot; if (!b) { this.mode = 'idle'; return; }
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:9999;display:flex;align-items:center;justify-content:center;font-family:"Segoe UI",Arial,sans-serif;';
+        const gender = (b.appearance && b.appearance.gender) || 'male';
+        const hairstyle = (b.appearance && b.appearance.hairstyle) || (gender === 'female' ? 'long' : 'short');
+        const fields = [
+            ['fullName', 'Имя', 'text', b.fullName], ['age', 'Возраст', 'number', b.age], ['hp', 'HP', 'number', b.hp],
+            ['gender', 'Пол (male/female)', 'text', gender],
+            ['hairstyle', 'Прическа (short/long/wavy/bun/ponytail/braid)', 'text', hairstyle],
+            ['wantedLevel', 'Розыск 0-10', 'number', b.wantedLevel || 0], ['wantedReason', 'Причина розыска', 'text', b.wantedReason || ''],
+            ['factionId', 'Фракция (government/mvd/fsb/army/hospital/пусто)', 'text', b.factionId || ''],
+            ['rank', 'Ранг 0-10', 'number', b.rank || 0], ['tag', 'Тэг', 'text', b.tag || ''], ['department', 'Отдел', 'text', b.department || ''],
+            ['patrol', 'Патрулирует (true/false)', 'text', String(!!b.patrol)],
+            ['hairColor', 'Цвет волос hex', 'text', (b.appearance && b.appearance.hairColor) || '#292524'],
+            ['skinColor', 'Цвет кожи hex', 'text', (b.appearance && b.appearance.skinColor) || '#f1c29b'],
+            ['topColor', 'Цвет верха hex', 'text', (b.appearance && b.appearance.top && b.appearance.top.color) || '#1e293b'],
+            ['legColor', 'Цвет низа hex', 'text', (b.appearance && b.appearance.leg && b.appearance.leg.color) || '#111827'],
+            ['hasCap', 'Кепка true/false', 'text', String(b.appearance && b.appearance.hasCap)],
+            ['hasGlasses', 'Очки true/false', 'text', String(b.appearance && b.appearance.hasGlasses)]
+        ];
+        let rows = fields.map(f => '<div style="margin-bottom:8px;"><div style="font-size:11px;color:#cbd5e1;margin-bottom:2px;">' + f[1] + '</div><input data-k="' + f[0] + '" type="' + f[2] + '" value="' + f[3] + '" style="width:100%;padding:6px 9px;border-radius:6px;border:1px solid rgba(255,255,255,0.18);background:#0f172a;color:#fff;font-size:13px;outline:none;box-sizing:border-box;"></div>').join('');
+        const panel = document.createElement('div');
+        panel.style.cssText = 'width:520px;max-width:92vw;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid rgba(255,255,255,0.15);border-radius:14px;padding:20px;color:#f8fafc;';
+        panel.innerHTML = '<div style="font-size:19px;font-weight:800;margin-bottom:4px;">Настройка: ' + b.fullName + '</div><div style="font-size:12px;color:#94a3b8;margin-bottom:14px;">ID ' + b.id + ' • ' + Math.round(b.x) + ',' + Math.round(b.y) + '</div>' + rows +
+            '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;"><button id="vl-bs-cancel" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(30,41,59,0.8);color:#e2e8f0;cursor:pointer;">Отмена</button><button id="vl-bs-apply" style="padding:8px 18px;border-radius:8px;border:none;background:#22c55e;color:#052e16;font-weight:800;cursor:pointer;">Применить</button></div>';
+        ov.appendChild(panel); document.body.appendChild(ov);
+        ov.onclick = (e) => { if (e.target === ov) { ov.remove(); this.mode = 'idle'; } };
+        panel.querySelector('#vl-bs-cancel').onclick = () => { ov.remove(); this.mode = 'idle'; };
+        panel.querySelector('#vl-bs-apply').onclick = () => {
+            const d = {}; panel.querySelectorAll('input').forEach(i => d[i.dataset.k] = i.value);
+            b.fullName = d.fullName || b.fullName; b.age = parseInt(d.age) || b.age; b.hp = parseInt(d.hp) || b.hp;
+            b.wantedLevel = Math.max(0, Math.min(10, parseInt(d.wantedLevel) || 0)); b.wantedReason = d.wantedReason || '';
+            b.factionId = d.factionId || null; b.rank = parseInt(d.rank) || 0; b.tag = d.tag || ''; b.department = d.department || ''; b.patrol = d.patrol === 'true';
+            b.appearance = b.appearance || {}; b.appearance.gender = d.gender || 'male'; b.appearance.hairstyle = d.hairstyle || (b.appearance.gender === 'female' ? 'long' : 'short');
+            b.appearance.hairColor = d.hairColor; b.appearance.skinColor = d.skinColor; b.appearance.hasCap = d.hasCap === 'true'; b.appearance.hasGlasses = d.hasGlasses === 'true';
+            b.appearance.top = b.appearance.top || {}; b.appearance.top.color = d.topColor; b.appearance.top.style = 'hoodie'; b.appearance.top.shade = d.topColor; b.appearance.top.hood = true;
+            b.appearance.leg = b.appearance.leg || {}; b.appearance.leg.color = d.legColor; b.appearance.leg.style = 'jeans'; b.appearance.leg.shade = d.legColor;
+            if (!b.factionId) b.visualStyle = { head_1: b.appearance.hasCap ? { color: '#18181b', style: 'cap' } : null, head_2: b.appearance.hasGlasses ? { style: 'glasses' } : null, body_1: { color: '#f1f5f9', style: 'tshirt' }, body_2: b.appearance.top, body_3: null, legs: b.appearance.leg, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
+            ov.remove(); this.mode = 'idle'; HudManager._addSystemMessage('[BotSet] Настройки ' + b.fullName + ' применены.', '#4ade80');
+        };
+    }
+};
+BotSetManager._bind();
 
 const PlayerManager = {
     x: 683, y: 635, z: 0, vz: 0, dir: 'down', phase: 0, speedNorm: 0,
@@ -528,213 +840,6 @@ const PlayerManager = {
         g(colX, hungerY, Math.round(PlayerManager.mood), '#f59e0b', 'hunger');
         g(colX, staminaY, Math.round(100 - PlayerManager.tiredness), '#38bdf8', 'stamina');
     }
-};
-
-const BotAI = {
-    _dirVec(d) {
-        const m = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0], down_left: [-0.7, 0.7], down_right: [0.7, 0.7], up_left: [-0.7, -0.7], up_right: [0.7, -0.7] };
-        return m[d] || [0, 1];
-    },
-    _ensureState(b) {
-        if (!b.patrolState) b.patrolState = { tx: b.x, ty: b.y, wait: 0, isWait: false, speed: 55 + Math.random() * 35 };
-        if (typeof b.animPhase !== 'number') b.animPhase = Math.random() * 6;
-    },
-    tick(dt) {
-        if (typeof BotManager === 'undefined' || !Array.isArray(BotManager.bots)) return;
-        const P = PlayerManager;
-        for (const b of BotManager.bots) {
-            this._ensureState(b);
-            if (b.isDead) { b.state = 'idle'; b.speedNorm = 0; continue; }
-            let tx = null, ty = null, walk = false;
-            if (b.isEscorted) {
-                const v = this._dirVec(P.dir);
-                tx = P.x - v[0] * 40; ty = P.y - v[1] * 40; walk = true;
-            } else if (b.patrol && !b.isCuffed) {
-                const ps = b.patrolState;
-                if (ps.isWait) { ps.wait -= dt; if (ps.wait <= 0) { ps.isWait = false; ps.tx = 120 + Math.random() * 1126; ps.ty = 330 + Math.random() * 360; } }
-                else {
-                    const d = Math.hypot(ps.tx - b.x, ps.ty - b.y);
-                    if (d < 18) { ps.isWait = true; ps.wait = 2 + Math.random() * 3; }
-                    else { tx = ps.tx; ty = ps.ty; walk = true; }
-                }
-            }
-            if (tx !== null && walk) {
-                const dx = tx - b.x, dy = ty - b.y, dd = Math.hypot(dx, dy) || 1;
-                const sp = b.isEscorted ? 175 : b.patrolState.speed;
-                b.x += (dx / dd) * sp * dt; b.y += (dy / dd) * sp * 0.78 * dt;
-                b.x = Math.max(60, Math.min(1306, b.x)); b.y = Math.max(310, Math.min(730, b.y));
-                if (dy < -0.35 && dx < -0.35) b.dir = 'up_left'; else if (dy < -0.35 && dx > 0.35) b.dir = 'up_right';
-                else if (dy > 0.35 && dx < -0.35) b.dir = 'down_left'; else if (dy > 0.35 && dx > 0.35) b.dir = 'down_right';
-                else if (dy < -0.5) b.dir = 'up'; else if (dy > 0.5) b.dir = 'down'; else if (dx < -0.5) b.dir = 'left'; else if (dx > 0.5) b.dir = 'right';
-                b.state = 'walk'; b.speedNorm = 0.85; b.animPhase += dt * 9;
-            } else {
-                b.state = 'idle'; b.speedNorm = 0; b.animPhase += dt * 2;
-            }
-        }
-    },
-    drawAll(ctx) {
-        if (typeof BotManager === 'undefined' || !Array.isArray(BotManager.bots)) return;
-        const sorted = [...BotManager.bots].sort((a, b) => a.y - b.y);
-        for (const b of sorted) this._drawBot(ctx, b);
-    },
-    _drawBot(ctx, b) {
-        let eq = null;
-        if (b.factionId) eq = PlayerManager.buildFactionUniformEquipment(b.factionId, b.uniformId || 'default');
-        else if (b.visualStyle) eq = b.visualStyle;
-        else eq = { head_1: null, head_2: null, body_1: { color: '#f1f5f9', style: 'tshirt' }, body_2: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true }, body_3: null, legs: { color: '#111827', shade: '#030712', style: 'jeans' }, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
-        const skin = (b.appearance && b.appearance.skinColor) || '#f1c29b';
-        const hair = (b.appearance && b.appearance.hairColor) || '#292524';
-        const gender = b.appearance && b.appearance.gender ? b.appearance.gender : 'male';
-        const hairstyle = b.appearance && b.appearance.hairstyle ? b.appearance.hairstyle : 'short';
-        let animState = null;
-        if (b.isDead) animState = 'lie';
-        else if (b.isCuffed) animState = 'surrender';
-        CharacterRenderer.drawHumanoid(ctx, {
-            x: b.x, y: b.y, z: 0, dir: b.dir || 'down', phase: b.animPhase || 0, speedNorm: b.state === 'walk' ? 0.85 : 0,
-            scale: 1.44, equipment: eq, skinColor: skin, skinShadow: skin, hairColor: hair,
-            animState: animState, cuffed: b.isCuffed && !b.isDead,
-            gender: gender, hairstyle: hairstyle
-        });
-        const sel = (typeof BotManager !== 'undefined' && BotManager.selectedBotId === b.id);
-        if (sel) { ctx.save(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(b.x, b.y + 3, 28, 11, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-        const topY = b.isDead ? (b.y - 30) : (b.y - 128);
-        ctx.save(); ctx.font = '700 13px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
-        let label = b.fullName + ' [' + b.id + ']';
-        if (b.isDead) label += ' (Без сознания)';
-        else if (b.isCuffed) label += ' (Скован)';
-        else if (b.factionId && typeof FactionData !== 'undefined') { const f = FactionData.getFaction(b.factionId); if (f) label = (b.tag ? '[' + b.tag + '] ' : '') + label + ' • ' + f.shortName; }
-        ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillText(label, b.x + 1, topY + 1);
-        ctx.fillStyle = b.isDead ? '#f87171' : (sel ? '#38bdf8' : '#e2e8f0'); ctx.fillText(label, b.x, topY);
-        if (b.hp < 100 && !b.isDead) { const bw = 54; ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(b.x - bw * 0.5, topY - 14, bw, 6); ctx.fillStyle = b.hp > 40 ? '#22c55e' : '#ef4444'; ctx.fillRect(b.x - bw * 0.5 + 1, topY - 13, (bw - 2) * (b.hp / 100), 4); }
-        ctx.restore();
-    }
-};
-
-const BotSetManager = {
-    mode: 'idle', selectedBot: null, offX: 0, offY: 0, bannerTimer: 0,
-    enter() {
-        if (typeof BotManager === 'undefined' || BotManager.bots.length === 0) { HudManager._addSystemMessage('[BotSet] Нет ботов. Создайте: /bot Имя Фамилия', '#f87171'); return; }
-        this.mode = 'selecting'; this.bannerTimer = 20;
-        HudManager._addSystemMessage('[BotSet] Кликните по боту, затем зажмите ЛКМ для перемещения.', '#38bdf8');
-    },
-    cancel() { this.mode = 'idle'; this.selectedBot = null; },
-    update(dt) { if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0 && this.mode === 'selecting') this.mode = 'idle'; } },
-    renderBanner(ctx) {
-        if (this.mode !== 'selecting' && this.mode !== 'dragging') return;
-        const w = 1366, h = 768, gh = 155;
-        const gr = ctx.createLinearGradient(0, h - gh, 0, h);
-        gr.addColorStop(0, 'rgba(15,65,165,0)'); gr.addColorStop(0.45, 'rgba(22,88,215,0.58)'); gr.addColorStop(1, 'rgba(18,72,195,0.88)');
-        ctx.fillStyle = gr; ctx.fillRect(0, h - gh, w, gh);
-        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = '800 24px "Segoe UI", Arial, sans-serif';
-        ctx.fillText('ВЫБЕРИТЕ БОТА ДЛЯ НАСТРОЙКИ', w * 0.5, h - 54);
-        ctx.font = '600 14px "Segoe UI", Arial, sans-serif'; ctx.fillStyle = 'rgba(224,242,254,0.92)';
-        ctx.fillText(this.mode === 'dragging' ? 'Зажмите ЛКМ для перемещения | ESC — отмена' : 'Кликните по боту | ESC — отмена', w * 0.5, h - 28);
-    },
-    _find(mx, my) { if (typeof BotManager === 'undefined') return null; for (const b of BotManager.bots) if (Math.abs(mx - b.x) < 35 && Math.abs(my - (b.y - 40)) < 70) return b; return null; },
-    _bind() {
-        const wait = () => {
-            if (typeof Renderer === 'undefined' || !Renderer.canvas) { setTimeout(wait, 30); return; }
-            const cv = Renderer.canvas;
-            const toXY = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (1366 / r.width), y: (e.clientY - r.top) * (768 / r.height) }; };
-            cv.addEventListener('mousedown', (e) => {
-                if (e.button !== 0 || (this.mode !== 'selecting' && this.mode !== 'dragging')) return;
-                const p = toXY(e);
-                if (this.mode === 'selecting') { const b = this._find(p.x, p.y); if (b) { this.selectedBot = b; this.mode = 'dragging'; this.offX = p.x - b.x; this.offY = p.y - b.y; HudManager._addSystemMessage('[BotSet] Бот: ' + b.fullName + '. Тащите ЛКМ.', '#38bdf8'); } }
-            });
-            cv.addEventListener('mousemove', (e) => {
-                if (this.mode !== 'dragging' || !this.selectedBot) return;
-                const p = toXY(e);
-                this.selectedBot.x = Math.max(60, Math.min(1306, p.x - this.offX));
-                this.selectedBot.y = Math.max(310, Math.min(730, p.y - this.offY));
-            });
-            window.addEventListener('mouseup', () => { if (this.mode === 'dragging') { this.mode = 'editing'; this._openModal(); } });
-            window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (this.mode === 'selecting' || this.mode === 'dragging')) this.cancel(); });
-        };
-        wait();
-    },
-    _openModal() {
-        const b = this.selectedBot; if (!b) { this.mode = 'idle'; return; }
-        const ov = document.createElement('div');
-        ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:9999;display:flex;align-items:center;justify-content:center;font-family:"Segoe UI",Arial,sans-serif;';
-        const gender = (b.appearance && b.appearance.gender) || 'male';
-        const hairstyle = (b.appearance && b.appearance.hairstyle) || 'short';
-        const fields = [
-            ['fullName', 'Имя', 'text', b.fullName], ['age', 'Возраст', 'number', b.age], ['hp', 'HP', 'number', b.hp],
-            ['gender', 'Пол (male/female)', 'text', gender],
-            ['hairstyle', 'Прическа (short/long/wavy/bun/ponytail/braid)', 'text', hairstyle],
-            ['wantedLevel', 'Розыск 0-10', 'number', b.wantedLevel || 0], ['wantedReason', 'Причина розыска', 'text', b.wantedReason || ''],
-            ['factionId', 'Фракция (government/mvd/fsb/army/hospital/пусто)', 'text', b.factionId || ''],
-            ['rank', 'Ранг 0-10', 'number', b.rank || 0], ['tag', 'Тэг', 'text', b.tag || ''], ['department', 'Отдел', 'text', b.department || ''],
-            ['patrol', 'Патрулирует (true/false)', 'text', String(!!b.patrol)],
-            ['hairColor', 'Цвет волос hex', 'text', (b.appearance && b.appearance.hairColor) || '#292524'],
-            ['skinColor', 'Цвет кожи hex', 'text', (b.appearance && b.appearance.skinColor) || '#f1c29b'],
-            ['topColor', 'Цвет верха hex', 'text', (b.appearance && b.appearance.top && b.appearance.top.color) || '#1e293b'],
-            ['legColor', 'Цвет низа hex', 'text', (b.appearance && b.appearance.leg && b.appearance.leg.color) || '#111827'],
-            ['hasCap', 'Кепка true/false', 'text', String(b.appearance && b.appearance.hasCap)],
-            ['hasGlasses', 'Очки true/false', 'text', String(b.appearance && b.appearance.hasGlasses)]
-        ];
-        let rows = fields.map(f => '<div style="margin-bottom:8px;"><div style="font-size:11px;color:#cbd5e1;margin-bottom:2px;">' + f[1] + '</div><input data-k="' + f[0] + '" type="' + f[2] + '" value="' + f[3] + '" style="width:100%;padding:6px 9px;border-radius:6px;border:1px solid rgba(255,255,255,0.18);background:#0f172a;color:#fff;font-size:13px;outline:none;box-sizing:border-box;"></div>').join('');
-        const panel = document.createElement('div');
-        panel.style.cssText = 'width:520px;max-width:92vw;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid rgba(255,255,255,0.15);border-radius:14px;padding:20px;color:#f8fafc;';
-        panel.innerHTML = '<div style="font-size:19px;font-weight:800;margin-bottom:4px;">Настройка: ' + b.fullName + '</div><div style="font-size:12px;color:#94a3b8;margin-bottom:14px;">ID ' + b.id + ' • ' + Math.round(b.x) + ',' + Math.round(b.y) + '</div>' + rows +
-            '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;"><button id="vl-bs-cancel" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(30,41,59,0.8);color:#e2e8f0;cursor:pointer;">Отмена</button><button id="vl-bs-apply" style="padding:8px 18px;border-radius:8px;border:none;background:#22c55e;color:#052e16;font-weight:800;cursor:pointer;">Применить</button></div>';
-        ov.appendChild(panel); document.body.appendChild(ov);
-        ov.onclick = (e) => { if (e.target === ov) { ov.remove(); this.mode = 'idle'; } };
-        panel.querySelector('#vl-bs-cancel').onclick = () => { ov.remove(); this.mode = 'idle'; };
-        panel.querySelector('#vl-bs-apply').onclick = () => {
-            const d = {}; panel.querySelectorAll('input').forEach(i => d[i.dataset.k] = i.value);
-            b.fullName = d.fullName || b.fullName; b.age = parseInt(d.age) || b.age; b.hp = parseInt(d.hp) || b.hp;
-            b.wantedLevel = Math.max(0, Math.min(10, parseInt(d.wantedLevel) || 0)); b.wantedReason = d.wantedReason || '';
-            b.factionId = d.factionId || null; b.rank = parseInt(d.rank) || 0; b.tag = d.tag || ''; b.department = d.department || ''; b.patrol = d.patrol === 'true';
-            b.appearance = b.appearance || {}; b.appearance.gender = d.gender || 'male'; b.appearance.hairstyle = d.hairstyle || 'short';
-            b.appearance.hairColor = d.hairColor; b.appearance.skinColor = d.skinColor; b.appearance.hasCap = d.hasCap === 'true'; b.appearance.hasGlasses = d.hasGlasses === 'true';
-            b.appearance.top = b.appearance.top || {}; b.appearance.top.color = d.topColor; b.appearance.top.style = 'hoodie'; b.appearance.top.shade = d.topColor; b.appearance.top.hood = true;
-            b.appearance.leg = b.appearance.leg || {}; b.appearance.leg.color = d.legColor; b.appearance.leg.style = 'jeans'; b.appearance.leg.shade = d.legColor;
-            if (!b.factionId) b.visualStyle = { head_1: b.appearance.hasCap ? { color: '#18181b', style: 'cap' } : null, head_2: b.appearance.hasGlasses ? { style: 'glasses' } : null, body_1: { color: '#f1f5f9', style: 'tshirt' }, body_2: b.appearance.top, body_3: null, legs: b.appearance.leg, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
-            ov.remove(); this.mode = 'idle'; HudManager._addSystemMessage('[BotSet] Настройки ' + b.fullName + ' применены.', '#4ade80');
-        };
-    }
-};
-BotSetManager._bind();
-
-const AnimationSystem = {
-    active: null,
-    catalog: {
-        idle: { name: 'Стойка смирно', duration: 0, loop: true },
-        dance: { name: 'Танец', duration: 8, loop: false },
-        lie: { name: 'Лежать', duration: 0, loop: true },
-        sleep: { name: 'Спать', duration: 0, loop: true },
-        sit: { name: 'Сидеть', duration: 0, loop: true },
-        salute: { name: 'Воинское приветствие', duration: 1.6, loop: false },
-        wave: { name: 'Помахать рукой', duration: 1.4, loop: false },
-        clap: { name: 'Хлопать', duration: 2.2, loop: false },
-        think: { name: 'Задуматься', duration: 2.6, loop: false },
-        point: { name: 'Указать', duration: 1.2, loop: false },
-        surrender: { name: 'Руки вверх', duration: 0, loop: true },
-        handshake: { name: 'Рукопожатие', duration: 1.6, loop: false, needsTarget: true },
-        kiss: { name: 'Поцеловать', duration: 2.4, loop: false, needsTarget: true },
-        kpc: { name: 'КПК (планшет)', duration: 2.4, loop: false },
-        show_doc: { name: 'Показать документ', duration: 1.8, loop: false },
-        frisk: { name: 'Обыск', duration: 3.5, loop: false, needsTarget: true },
-        handcuff: { name: 'Надеть наручники', duration: 2.0, loop: false, needsTarget: true }
-    },
-    start(id, target) {
-        if (!this.catalog[id]) return;
-        if (this.active && this.active.id === id) { this.stop(); return; }
-        this.active = { id, config: this.catalog[id], target: target || null, elapsed: 0 };
-    },
-    stop() { this.active = null; },
-    update(dt) {
-        if (!this.active) return;
-        this.active.elapsed += dt;
-        const c = this.active.config;
-        if (c.duration > 0 && this.active.elapsed >= c.duration) {
-            if (c.loop) this.active.elapsed = 0; else this.active = null;
-        }
-    },
-    getState() { return this.active ? this.active.id : null; },
-    getProgress() { return this.active && this.active.config.duration > 0 ? this.active.elapsed / this.active.config.duration : 0; },
-    getTarget() { return this.active ? this.active.target : null; }
 };
 
 window.addEventListener('DOMContentLoaded', () => { PlayerManager.init(); });
