@@ -1,77 +1,3 @@
-// js/player.js v14 — анимации + женские пропорции + правильная одежда (капюшон сзади, молния спереди)
-
-const _BOT_CATALOG = {
-    maleFirstNames: ['Иван', 'Алексей', 'Дмитрий', 'Артём', 'Максим', 'Сергей', 'Кирилл', 'Егор', 'Андрей', 'Николай', 'Владимир', 'Павел', 'Александр', 'Михаил', 'Денис', 'Роман', 'Олег', 'Виктор', 'Антон', 'Илья'],
-    femaleFirstNames: ['Анна', 'Мария', 'Елена', 'Ольга', 'Наталья', 'Ирина', 'Татьяна', 'Светлана', 'Екатерина', 'Юлия', 'Дарья', 'Анастасия', 'Виктория', 'Полина', 'Софья', 'Алина', 'Ксения', 'Валерия', 'Вероника', 'Марина'],
-    lastNames: ['Сидоров', 'Морозов', 'Волков', 'Соколов', 'Лебедев', 'Новиков', 'Орлов', 'Козлов', 'Петров', 'Иванов', 'Смирнов', 'Кузнецов', 'Попов', 'Васильев', 'Зайцев', 'Павлов', 'Семёнов', 'Голубев', 'Виноградов', 'Богданов'],
-    hairColors: ['#1c1917', '#3f2305', '#78350f', '#a16207', '#d97706', '#fbbf24', '#9ca3af', '#ffffff', '#7c2d12', '#292524'],
-    skinColors: ['#f1c29b', '#d49a6a', '#a67c52', '#8b6f47', '#6b5344', '#3d2817', '#f5d0b0', '#c68e5b'],
-    maleHairstyles: ['short', 'fade', 'quiff'],
-    femaleHairstyles: ['long', 'wavy', 'bun', 'ponytail', 'braid', 'short'],
-    tops: [
-        { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true, sleeve: 'long' },
-        { color: '#374151', shade: '#1f2937', style: 'hoodie', hood: true, sleeve: 'long' },
-        { color: '#7f1d1d', shade: '#450a0a', style: 'hoodie', hood: true, sleeve: 'long' },
-        { color: '#1e3a8a', shade: '#172554', style: 'suit', hood: false, tieColor: '#dc2626', sleeve: 'long' },
-        { color: '#e2e8f0', shade: '#94a3b8', style: 'tshirt', hood: false, sleeve: 'short' },
-        { color: '#065f46', shade: '#064e3b', style: 'jacket', hood: false, sleeve: 'long' },
-        { color: '#7c2d12', shade: '#7c2d12', style: 'shirt', hood: false, sleeve: 'long' },
-        { color: '#4c1d95', shade: '#2e1065', style: 'hoodie', hood: true, sleeve: 'long' },
-        { color: '#be185d', shade: '#831843', style: 'jacket', hood: false, sleeve: 'long' },
-        { color: '#0c4a6e', shade: '#075985', style: 'shirt', hood: false, sleeve: 'long' },
-        { color: '#854d0e', shade: '#713f12', style: 'tshirt', hood: false, sleeve: 'short' },
-        { color: '#14532d', shade: '#052e16', style: 'hoodie', hood: true, sleeve: 'long' }
-    ],
-    legs: [
-        { color: '#111827', shade: '#030712', style: 'jeans' },
-        { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
-        { color: '#27272a', shade: '#18181b', style: 'pants' },
-        { color: '#44403c', shade: '#292524', style: 'cargo' },
-        { color: '#1e293b', shade: '#0f172a', style: 'suit_pants' },
-        { color: '#78350f', shade: '#451a03', style: 'cargo' }
-    ],
-    femaleLegs: [
-        { color: '#111827', shade: '#030712', style: 'jeans' },
-        { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
-        { color: '#27272a', shade: '#18181b', style: 'pants' },
-        { color: '#1e293b', shade: '#0f172a', style: 'skirt' },
-        { color: '#0f172a', shade: '#020617', style: 'skirt' }
-    ],
-    shoes: [
-        { color: '#111827', sole: '#f8fafc', style: 'sneakers' },
-        { color: '#78350f', sole: '#451a03', style: 'boots' },
-        { color: '#1e293b', sole: '#0f172a', style: 'dress_shoes' },
-        { color: '#991b1b', sole: '#7f1d1d', style: 'sneakers' },
-        { color: '#3f3f46', sole: '#e4e4e7', style: 'sneakers' }
-    ],
-    femaleShoes: [
-        { color: '#111827', sole: '#f8fafc', style: 'sneakers' },
-        { color: '#78350f', sole: '#451a03', style: 'boots' },
-        { color: '#1e293b', sole: '#0f172a', style: 'dress_shoes' },
-        { color: '#0f172a', sole: '#1e293b', style: 'heels' },
-        { color: '#7f1d1d', sole: '#450a0a', style: 'heels' }
-    ],
-    inventoryItems: [
-        { id: 'medkit', chance: 0.25, min: 1, max: 2 },
-        { id: 'bandage', chance: 0.35, min: 1, max: 3 },
-        { id: 'coffee', chance: 0.2, min: 1, max: 2 },
-        { id: 'water', chance: 0.3, min: 1, max: 2 },
-        { id: 'bread', chance: 0.25, min: 1, max: 2 },
-        { id: 'phone', chance: 0.6, min: 1, max: 1 },
-        { id: 'wallet', chance: 0.7, min: 1, max: 1 },
-        { id: 'keys', chance: 0.5, min: 1, max: 1 },
-        { id: 'cigarettes', chance: 0.3, min: 1, max: 1 },
-        { id: 'lighter', chance: 0.2, min: 1, max: 1 }
-    ],
-    documents: {
-        passport: 0.95,
-        medcard: 0.55,
-        driver_license: 0.45,
-        weapon_license: 0.08,
-        military_id: 0.35
-    }
-};
-
 const CharacterRenderer = {
     drawHumanoid(ctx, opts) {
         const x = opts.x, y = opts.y, z = opts.z || 0;
@@ -88,8 +14,6 @@ const CharacterRenderer = {
         const hairstyle = opts.hairstyle || (gender === 'female' ? 'long' : 'short');
         const cuffed = Boolean(opts.cuffed);
         const tX = opts.targetX, tY = opts.targetY;
-        const punchProgress = opts.punchProgress || 0;
-        const punchSide = opts.punchSide || 1;
 
         const skinColor = opts.skinColor || '#f1c29b';
         const skinDark = opts.skinShadow || '#d49a6a';
@@ -109,7 +33,6 @@ const CharacterRenderer = {
         const isSide = isLeft || isRight;
         const sideSign = isLeft ? -1 : (isRight ? 1 : 0);
 
-        // Женские пропорции
         const torsoW = isSide ? (isF ? 12 : 14) : (isF ? 20 : 22);
         const hipW = isF ? (isSide ? 13 : 23) : (isSide ? 14 : 22);
         const legW = isF ? 7.2 : 8.2;
@@ -137,7 +60,6 @@ const CharacterRenderer = {
             : (0.9 + idleBreath * 1.1);
         const headBob = Math.sin(phase * 0.7) * 0.6 * (1 - speedNorm);
 
-        // Качание бёдер для женщин
         const hipSway = isF && !lying ? Math.sin(phase) * (speedNorm > 0.05 ? 1.3 : 0.35) : 0;
 
         let tilt = isSide ? sideSign * (isRunning ? 0.12 : 0.04) : 0;
@@ -161,7 +83,6 @@ const CharacterRenderer = {
         const lArm = Math.sin(phase + Math.PI) * finalArmAmp;
         const rArm = Math.sin(phase) * finalArmAmp;
 
-        // Позы рук под анимации
         let lArmX, lArmY, rArmX, rArmY;
         if (animState === 'surrender' || cuffed) { lArmX = -13; lArmY = headY - 14; rArmX = 13; rArmY = headY - 14; }
         else if (animState === 'salute') { rArmX = sideSign * 9; rArmY = headY - 6; }
@@ -224,27 +145,22 @@ const CharacterRenderer = {
             ctx.fillStyle = skinColor; ctx.beginPath(); ctx.arc(hx, hy, isF ? 2.8 : 3.3, 0, Math.PI * 2); ctx.fill();
         };
 
-        // Ноги
         if (sitting) { renderLeg(-1, 0, 0); renderLeg(1, 0, 0); }
         else {
             if (isSide && sideSign === 1) { renderLeg(-1, lLeg, lLift); renderLeg(1, rLeg, rLift); }
             else { renderLeg(1, rLeg, rLift); renderLeg(-1, lLeg, lLift); }
         }
 
-        // Рюкзак
         if (body3Spec && body3Spec.style === 'backpack' && !isBack && !lying) {
             ctx.fillStyle = body3Spec.color || '#334155';
             ctx.beginPath(); ctx.roundRect(isSide ? -sideSign * 10 : -9, shoulderY + 3, isSide ? 8 : 18, 22, 4); ctx.fill();
         }
 
-        // ТОРС С УЧЁТОМ ПОЛА
         const torsoH = (hipY - shoulderY) + 4;
         if (isF && !isSide && !lying) {
-            // Женский торс: песочные часы + грудь
+            // Женский торс: песочные часы, БЕЗ груди
             const waistW = torsoW * 0.72;
             const hipHalf = hipW * 0.5;
-            const bustY = shoulderY + 10;
-            const bustR = 6.2;
             ctx.fillStyle = body2Spec.color;
             ctx.beginPath();
             ctx.moveTo(-torsoW * 0.5, shoulderY);
@@ -253,37 +169,21 @@ const CharacterRenderer = {
             ctx.quadraticCurveTo(waistW * 0.5, (shoulderY + hipY) * 0.5, torsoW * 0.5, shoulderY);
             ctx.closePath();
             ctx.fill();
-            // Грудь
-            ctx.fillStyle = body2Spec.color;
-            ctx.beginPath(); ctx.ellipse(-6, bustY, bustR, bustR * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(6, bustY, bustR, bustR * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = 'rgba(0,0,0,0.18)';
-            ctx.beginPath(); ctx.ellipse(-6, bustY + 2, bustR * 0.85, bustR * 0.5, 0, 0, Math.PI); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(6, bustY + 2, bustR * 0.85, bustR * 0.5, 0, 0, Math.PI); ctx.fill();
-            ctx.fillStyle = 'rgba(255,255,255,0.12)';
-            ctx.beginPath(); ctx.ellipse(-6, bustY - 2, bustR * 0.5, bustR * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(6, bustY - 2, bustR * 0.5, bustR * 0.35, 0, 0, Math.PI * 2); ctx.fill();
         } else {
-            // Мужской / боковой торс
             ctx.fillStyle = body1Spec.color || '#f8fafc';
             ctx.beginPath(); ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6); ctx.fill();
             ctx.fillStyle = body2Spec.color;
             ctx.beginPath(); ctx.roundRect(-torsoW * 0.5, shoulderY, torsoW, torsoH, 6); ctx.fill();
         }
 
-        // Детали одежды (молния/карман худи спереди)
         if (!isBack && !isSide && !lying) {
             if (body2Spec.style === 'hoodie') {
-                // Карман кенгуру внизу
                 ctx.fillStyle = 'rgba(0,0,0,0.28)';
                 ctx.beginPath(); ctx.roundRect(-6.5, hipY - 9, 13, 8, 2.5); ctx.fill();
-                // Шнурки капюшона
-                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-                ctx.lineWidth = 1.1;
+                ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.1;
                 ctx.beginPath(); ctx.moveTo(-2.5, shoulderY + 2); ctx.lineTo(-2.5, shoulderY + 10); ctx.stroke();
                 ctx.beginPath(); ctx.moveTo(2.5, shoulderY + 2); ctx.lineTo(2.5, shoulderY + 10); ctx.stroke();
             } else if (body2Spec.style === 'suit' || body2Spec.style === 'uniform' || body2Spec.style === 'hospital') {
-                // Галстук/воротник
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
                 ctx.moveTo(-4, shoulderY); ctx.lineTo(4, shoulderY); ctx.lineTo(0, shoulderY + 13);
@@ -295,37 +195,28 @@ const CharacterRenderer = {
             }
         }
 
-        // Жилет
         if (body3Spec && body3Spec.style === 'vest') {
             ctx.fillStyle = body3Spec.color || '#0f172a';
             ctx.beginPath(); ctx.roundRect(-torsoW * 0.46, shoulderY + 2, torsoW * 0.92, 18, 3); ctx.fill();
         }
 
-        // Капюшон (рисуется ЗА головой для вида down, сбоку для side)
         if (body2Spec.hood && !lying) {
             ctx.fillStyle = body2Spec.shade || '#0b0d11';
             if (isBack) {
-                // Сзади: овал на плечах
                 ctx.beginPath(); ctx.ellipse(0, shoulderY + 5, 9.5, 7, 0, 0, Math.PI * 2); ctx.fill();
             } else if (isSide) {
-                // Сбоку: овал за головой
                 ctx.beginPath(); ctx.ellipse(-sideSign * 6, shoulderY + 4, 5.5, 6, 0, 0, Math.PI * 2); ctx.fill();
             } else {
-                // Спереди: капюшон за головой (рисуем ДО головы, но здесь уже поздно, поэтому рисуем как овал сверху)
-                // На самом деле капюшон должен быть за головой, но мы рисуем после торса
-                // Рисуем как тёмный овал над плечами
                 ctx.beginPath(); ctx.ellipse(0, shoulderY + 2, 10, 8, 0, Math.PI, 0); ctx.fill();
             }
         }
 
-        // Шея и голова
         ctx.fillStyle = skinDark;
         ctx.fillRect(-neckW * 0.5, headY + 6, neckW, 7);
         const hx = isSide ? sideSign * 1.2 : 0;
         ctx.fillStyle = skinColor;
         ctx.beginPath(); ctx.arc(hx, headY, headR, 0, Math.PI * 2); ctx.fill();
 
-        // Лицо
         if (!isBack && !lying) {
             if (isSide) {
                 const ex = hx + sideSign * 4.5;
@@ -357,7 +248,6 @@ const CharacterRenderer = {
                 ctx.arc(hx - 3.2, eyeY, 1.1, 0, Math.PI * 2);
                 ctx.arc(hx + 3.2, eyeY, 1.1, 0, Math.PI * 2);
                 ctx.fill();
-                // Ресницы для женщин
                 if (isF) {
                     ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 0.8;
                     ctx.beginPath(); ctx.moveTo(hx - 4.5, eyeY - 1.2); ctx.lineTo(hx - 2, eyeY - 1.6); ctx.stroke();
@@ -378,7 +268,6 @@ const CharacterRenderer = {
                 ctx.moveTo(hx - 2.3, headY + 4.6);
                 ctx.lineTo(hx + 2.3, headY + 4.6);
                 ctx.stroke();
-                // Румянец для женщин
                 if (isF) {
                     ctx.fillStyle = 'rgba(244, 114, 182, 0.22)';
                     ctx.beginPath(); ctx.ellipse(hx - 5.2, headY + 2.8, 2.2, 1.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -401,38 +290,36 @@ const CharacterRenderer = {
             }
         }
 
-        // ВОЛОСЫ (с учётом пола и прически)
+        // ВОЛОСЫ — плавные кривые
         ctx.fillStyle = hairColor;
         if (isF) {
             if (hairstyle === 'long') {
                 if (isBack) {
                     ctx.beginPath();
                     ctx.moveTo(hx - 10, headY - 2);
-                    ctx.quadraticCurveTo(hx - 12, headY + 15, hx - 11, headY + 30);
-                    ctx.quadraticCurveTo(hx, headY + 34, hx + 11, headY + 30);
-                    ctx.quadraticCurveTo(hx + 12, headY + 15, hx + 10, headY - 2);
-                    ctx.quadraticCurveTo(hx, headY - 12, hx - 10, headY - 2);
+                    ctx.bezierCurveTo(hx - 12, headY + 15, hx - 11, headY + 30, hx, headY + 34);
+                    ctx.bezierCurveTo(hx + 11, headY + 30, hx + 12, headY + 15, hx + 10, headY - 2);
+                    ctx.bezierCurveTo(hx, headY - 12, hx - 10, headY - 2, hx - 10, headY - 2);
                     ctx.fill();
                 } else if (isSide) {
                     ctx.beginPath();
                     ctx.moveTo(hx - sideSign * 2, headY - 3);
-                    ctx.quadraticCurveTo(hx - sideSign * 12, headY + 5, hx - sideSign * 11, headY + 25);
-                    ctx.quadraticCurveTo(hx - sideSign * 6, headY + 28, hx - sideSign * 4, headY + 20);
-                    ctx.quadraticCurveTo(hx - sideSign * 5, headY + 5, hx - sideSign * 2, headY - 3);
+                    ctx.bezierCurveTo(hx - sideSign * 12, headY + 5, hx - sideSign * 11, headY + 25, hx - sideSign * 4, headY + 20);
+                    ctx.bezierCurveTo(hx - sideSign * 5, headY + 5, hx - sideSign * 2, headY - 3, hx - sideSign * 2, headY - 3);
                     ctx.fill();
                 } else {
-                    ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.2, Math.PI * 0.85, Math.PI * 2.15); ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(hx, headY - 2.2, 9.2, Math.PI * 0.85, Math.PI * 2.15);
+                    ctx.fill();
                     ctx.beginPath();
                     ctx.moveTo(hx - 9, headY - 2);
-                    ctx.quadraticCurveTo(hx - 11, headY + 12, hx - 9, headY + 22);
-                    ctx.quadraticCurveTo(hx - 6, headY + 24, hx - 5, headY + 18);
-                    ctx.quadraticCurveTo(hx - 6, headY + 5, hx - 7, headY - 2);
+                    ctx.bezierCurveTo(hx - 11, headY + 12, hx - 9, headY + 22, hx - 5, headY + 18);
+                    ctx.bezierCurveTo(hx - 6, headY + 5, hx - 7, headY - 2, hx - 9, headY - 2);
                     ctx.fill();
                     ctx.beginPath();
                     ctx.moveTo(hx + 9, headY - 2);
-                    ctx.quadraticCurveTo(hx + 11, headY + 12, hx + 9, headY + 22);
-                    ctx.quadraticCurveTo(hx + 6, headY + 24, hx + 5, headY + 18);
-                    ctx.quadraticCurveTo(hx + 6, headY + 5, hx + 7, headY - 2);
+                    ctx.bezierCurveTo(hx + 11, headY + 12, hx + 9, headY + 22, hx + 5, headY + 18);
+                    ctx.bezierCurveTo(hx + 6, headY + 5, hx + 7, headY - 2, hx + 9, headY - 2);
                     ctx.fill();
                 }
             } else if (hairstyle === 'wavy') {
@@ -446,68 +333,78 @@ const CharacterRenderer = {
                         ctx.lineTo(wx, wy);
                     }
                     ctx.lineTo(hx + 10, headY - 2);
-                    ctx.quadraticCurveTo(hx, headY - 12, hx - 10, headY - 2);
+                    ctx.bezierCurveTo(hx, headY - 12, hx - 10, headY - 2, hx - 10, headY - 2);
                     ctx.fill();
                 } else {
-                    ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.5, Math.PI * 0.8, Math.PI * 2.2); ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(hx, headY - 2.2, 9.5, Math.PI * 0.8, Math.PI * 2.2);
+                    ctx.fill();
                     for (let s = -1; s <= 1; s += 2) {
                         ctx.beginPath();
                         ctx.moveTo(hx + s * 8, headY - 2);
-                        ctx.quadraticCurveTo(hx + s * 13, headY + 8, hx + s * 10, headY + 18);
-                        ctx.quadraticCurveTo(hx + s * 14, headY + 22, hx + s * 9, headY + 24);
-                        ctx.quadraticCurveTo(hx + s * 7, headY + 15, hx + s * 7, headY - 2);
+                        ctx.bezierCurveTo(hx + s * 13, headY + 8, hx + s * 10, headY + 18, hx + s * 9, headY + 24);
+                        ctx.bezierCurveTo(hx + s * 7, headY + 15, hx + s * 7, headY - 2, hx + s * 8, headY - 2);
                         ctx.fill();
                     }
                 }
             } else if (hairstyle === 'bun') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(hx, headY - 14, 7.5, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#dc2626'; ctx.fillRect(hx - 7.5, headY - 11, 15, 2);
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(hx, headY - 14, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 7.5, headY - 11, 15, 2);
             } else if (hairstyle === 'ponytail') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#dc2626'; ctx.fillRect(hx - 7, headY - 10, 14, 2);
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 7, headY - 10, 14, 2);
                 ctx.fillStyle = hairColor;
                 ctx.beginPath();
                 ctx.moveTo(hx - 4, headY - 10);
-                ctx.quadraticCurveTo(hx + (isBack ? 0 : sideSign * 8), headY + 5, hx + (isBack ? 6 : sideSign * 12), headY + 22);
-                ctx.quadraticCurveTo(hx + (isBack ? 2 : sideSign * 8), headY + 24, hx + (isBack ? -2 : sideSign * 4), headY + 18);
-                ctx.quadraticCurveTo(hx + (isBack ? -2 : sideSign * 2), headY + 5, hx + 4, headY - 10);
+                ctx.bezierCurveTo(hx + (isBack ? 0 : sideSign * 8), headY + 5, hx + (isBack ? 6 : sideSign * 12), headY + 22, hx + 4, headY - 10);
                 ctx.fill();
             } else if (hairstyle === 'braid') {
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#dc2626'; ctx.fillRect(hx - 7, headY - 10, 14, 2);
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 7, headY - 10, 14, 2);
                 ctx.fillStyle = hairColor;
                 for (let i = 0; i < 5; i++) {
                     const by = headY - 8 + i * 6;
                     const bw = 5 - i * 0.5;
                     const offset = (i % 2 === 0 ? 1 : -1) * 2;
-                    ctx.beginPath(); ctx.ellipse(hx + offset, by, bw, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(hx + offset, by, bw, 3.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
                 }
-                ctx.fillStyle = '#dc2626'; ctx.fillRect(hx - 3, headY + 22, 6, 2);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(hx - 3, headY + 22, 6, 2);
             } else {
-                // short (каре)
-                ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.2, Math.PI * 0.85, Math.PI * 2.15); ctx.fill();
+                ctx.beginPath();
+                ctx.arc(hx, headY - 2.2, 9.2, Math.PI * 0.85, Math.PI * 2.15);
+                ctx.fill();
                 ctx.beginPath();
                 ctx.moveTo(hx - 9, headY - 2);
-                ctx.quadraticCurveTo(hx - 10, headY + 8, hx - 8, headY + 12);
-                ctx.quadraticCurveTo(hx - 5, headY + 13, hx - 5, headY + 8);
-                ctx.quadraticCurveTo(hx - 6, headY + 2, hx - 7, headY - 2);
+                ctx.bezierCurveTo(hx - 10, headY + 8, hx - 8, headY + 12, hx - 5, headY + 8);
+                ctx.bezierCurveTo(hx - 6, headY + 2, hx - 7, headY - 2, hx - 9, headY - 2);
                 ctx.fill();
                 ctx.beginPath();
                 ctx.moveTo(hx + 9, headY - 2);
-                ctx.quadraticCurveTo(hx + 10, headY + 8, hx + 8, headY + 12);
-                ctx.quadraticCurveTo(hx + 5, headY + 13, hx + 5, headY + 8);
-                ctx.quadraticCurveTo(hx + 6, headY + 2, hx + 7, headY - 2);
+                ctx.bezierCurveTo(hx + 10, headY + 8, hx + 8, headY + 12, hx + 5, headY + 8);
+                ctx.bezierCurveTo(hx + 6, headY + 2, hx + 7, headY - 2, hx + 9, headY - 2);
                 ctx.fill();
             }
         } else {
-            // Мужские волосы
             if (isBack || lying) { ctx.beginPath(); ctx.arc(hx, headY - 0.8, 9.1, 0, Math.PI * 2); ctx.fill(); }
             else if (isSide) { ctx.beginPath(); ctx.arc(hx - sideSign * 1.0, headY - 1.5, 9.0, Math.PI * 0.65, Math.PI * 2.15); ctx.closePath(); ctx.fill(); }
-            else { ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.lineTo(hx + 8.8, headY - 1.5); ctx.quadraticCurveTo(hx, headY - 5.2, hx - 8.8, headY - 1.5); ctx.closePath(); ctx.fill(); }
+            else { ctx.beginPath(); ctx.arc(hx, headY - 2.2, 9.0, Math.PI, Math.PI * 2); ctx.lineTo(hx + 8.8, headY - 1.5); ctx.bezierCurveTo(hx, headY - 5.2, hx - 8.8, headY - 1.5, hx, headY - 2.2); ctx.fill(); }
         }
 
-        // Головной убор
         if (head1Spec && !lying) {
             ctx.fillStyle = head1Spec.color || '#1e3a8a';
             if (head1Spec.style === 'peaked_cap') {
@@ -522,7 +419,6 @@ const CharacterRenderer = {
             }
         }
 
-        // Руки
         if (isSide) {
             renderArm(-sideSign, sideSign === 1 ? lArm : rArm, true, lArmX, lArmY);
             renderArm(sideSign, sideSign === 1 ? rArm : lArm, false, rArmX, rArmY);
@@ -531,35 +427,6 @@ const CharacterRenderer = {
             renderArm(1, rArm, false, rArmX, rArmY);
         }
 
-        // Удар
-        if (punchProgress > 0) {
-            const p = Math.sin(punchProgress * Math.PI);
-            let dx = 0, dy = 0;
-            if (dir === 'right' || dir === 'down_right' || dir === 'up_right') dx = 1;
-            else if (dir === 'left' || dir === 'down_left' || dir === 'up_left') dx = -1;
-            if (dir === 'down' || dir === 'down_left' || dir === 'down_right') dy = 0.7;
-            else if (dir === 'up' || dir === 'up_left' || dir === 'up_right') dy = -0.7;
-            const len = Math.hypot(dx, dy) || 1;
-            dx /= len; dy /= len;
-            const reach = 14 + p * 32;
-            const shX = punchSide * 9;
-            const shY = shoulderY + 5;
-            const fx = shX + dx * reach;
-            const fy = shY + dy * reach;
-            ctx.lineCap = 'round';
-            ctx.strokeStyle = body2Spec.color || '#181b22';
-            ctx.lineWidth = 7.0;
-            ctx.beginPath(); ctx.moveTo(shX, shY); ctx.lineTo(fx, fy); ctx.stroke();
-            ctx.fillStyle = skinColor;
-            ctx.beginPath(); ctx.arc(fx, fy, 4.4, 0, Math.PI * 2); ctx.fill();
-            if (p > 0.5) {
-                ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-                ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.arc(fx, fy, 9, 0, Math.PI * 2); ctx.stroke();
-            }
-        }
-
-        // Оверлеи (наручники, КПК, документ, сердечки, Zzz, салют)
         if (cuffed) {
             ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.4;
             ctx.beginPath(); ctx.arc(-13, headY - 14, 4.5, 0, Math.PI * 2); ctx.stroke();
@@ -770,7 +637,7 @@ const BotSetManager = {
         const fields = [
             ['fullName', 'Имя', 'text', b.fullName], ['age', 'Возраст', 'number', b.age], ['hp', 'HP', 'number', b.hp],
             ['gender', 'Пол (male/female)', 'text', gender],
-            ['hairstyle', 'Прическа (short/long/wavy/bun/ponytail/braid/fade/quiff)', 'text', hairstyle],
+            ['hairstyle', 'Прическа (short/long/wavy/bun/ponytail/braid)', 'text', hairstyle],
             ['wantedLevel', 'Розыск 0-10', 'number', b.wantedLevel || 0], ['wantedReason', 'Причина розыска', 'text', b.wantedReason || ''],
             ['factionId', 'Фракция (government/mvd/fsb/army/hospital/пусто)', 'text', b.factionId || ''],
             ['rank', 'Ранг 0-10', 'number', b.rank || 0], ['tag', 'Тэг', 'text', b.tag || ''], ['department', 'Отдел', 'text', b.department || ''],
@@ -981,55 +848,44 @@ const PlayerManager = {
                 origRender(deltaTime);
             };
 
-            // Хук спавна бота с рандомом
-            if (typeof BotManager !== 'undefined') {
-                const origSpawn = BotManager.spawnBot.bind(BotManager);
-                BotManager.spawnBot = function (customName) {
-                    const bot = origSpawn(customName);
-                    const isFemale = Math.random() < 0.5;
-                    bot.appearance = bot.appearance || {};
-                    bot.appearance.gender = isFemale ? 'female' : 'male';
-                    const firstPool = isFemale ? _BOT_CATALOG.femaleFirstNames : _BOT_CATALOG.maleFirstNames;
-                    const firstName = firstPool[Math.floor(Math.random() * firstPool.length)];
-                    const lastName = _BOT_CATALOG.lastNames[Math.floor(Math.random() * _BOT_CATALOG.lastNames.length)];
-                    const finalLastName = isFemale && !lastName.endsWith('а') && !lastName.endsWith('я') ? lastName + 'а' : lastName;
-                    if (!customName) { bot.fullName = firstName + ' ' + finalLastName; }
-                    bot.firstName = firstName; bot.lastName = finalLastName;
-                    bot.appearance.hairColor = _BOT_CATALOG.hairColors[Math.floor(Math.random() * _BOT_CATALOG.hairColors.length)];
-                    bot.appearance.skinColor = _BOT_CATALOG.skinColors[Math.floor(Math.random() * _BOT_CATALOG.skinColors.length)];
-                    bot.appearance.hairstyle = (isFemale ? _BOT_CATALOG.femaleHairstyles : _BOT_CATALOG.maleHairstyles)[Math.floor(Math.random() * (isFemale ? _BOT_CATALOG.femaleHairstyles : _BOT_CATALOG.maleHairstyles).length)];
-                    bot.appearance.hasCap = Math.random() < 0.2;
-                    bot.appearance.hasGlasses = Math.random() < 0.25;
-                    const top = _BOT_CATALOG.tops[Math.floor(Math.random() * _BOT_CATALOG.tops.length)];
-                    const legsPool = isFemale ? _BOT_CATALOG.femaleLegs : _BOT_CATALOG.legs;
-                    const leg = legsPool[Math.floor(Math.random() * legsPool.length)];
-                    const shoesPool = isFemale ? _BOT_CATALOG.femaleShoes : _BOT_CATALOG.shoes;
-                    const shoe = shoesPool[Math.floor(Math.random() * shoesPool.length)];
-                    bot.appearance.top = { ...top }; bot.appearance.leg = { ...leg }; bot.appearance.shoe = { ...shoe };
-                    bot.visualStyle = {
-                        head_1: bot.appearance.hasCap ? { color: '#18181b', style: 'cap' } : null,
-                        head_2: bot.appearance.hasGlasses ? { style: 'glasses' } : null,
-                        body_1: { color: '#f1f5f9', style: 'tshirt', sleeve: 'short' },
-                        body_2: bot.appearance.top, body_3: null,
-                        legs: bot.appearance.leg, shoes: bot.appearance.shoe
-                    };
-                    bot.pockets = [];
-                    _BOT_CATALOG.inventoryItems.forEach((item) => {
-                        if (Math.random() < item.chance) {
-                            const count = item.min + Math.floor(Math.random() * (item.max - item.min + 1));
-                            bot.pockets.push({ id: item.id, name: item.id, count: count });
+            // Хук радиального меню для анимаций
+            if (typeof RadialMenu !== 'undefined') {
+                const origGetItems = RadialMenu._getMenuItems.bind(RadialMenu);
+                RadialMenu._getMenuItems = function (menuName) {
+                    if (menuName === 'anims') {
+                        return Object.keys(AnimationSystem.catalog).map(key => ({
+                            id: 'anim_' + key,
+                            label: AnimationSystem.catalog[key].name,
+                            icon: 'anim',
+                            available: true
+                        }));
+                    }
+                    return origGetItems(menuName);
+                };
+                const origHandle = RadialMenu._handleSectorSelect.bind(RadialMenu);
+                RadialMenu._handleSectorSelect = function (item) {
+                    const bot = BotManager.getSelectedBot();
+                    if (item.id === 'anims') {
+                        this.open('anims');
+                        return;
+                    }
+                    if (item.id && item.id.startsWith('anim_')) {
+                        const animId = item.id.replace('anim_', '');
+                        const anim = AnimationSystem.catalog[animId];
+                        if (anim.needsTarget) {
+                            if (!bot) {
+                                HudManager._addSystemMessage('[Анимация] Выберите гражданина через «Взаимодействие».', '#f87171');
+                                return;
+                            }
+                            this.close(true);
+                            AnimationSystem.start(animId, bot);
+                        } else {
+                            this.close(true);
+                            AnimationSystem.start(animId);
                         }
-                    });
-                    bot.cash = Math.floor(Math.random() * 15000);
-                    bot.documents = {};
-                    Object.keys(_BOT_CATALOG.documents).forEach((docId) => {
-                        bot.documents[docId] = Math.random() < _BOT_CATALOG.documents[docId];
-                    });
-                    if (!bot.documents.passport) bot.documents.passport = true;
-                    bot.licenses = [];
-                    if (bot.documents.driver_license) bot.licenses.push('driver_b');
-                    if (bot.documents.weapon_license) bot.licenses.push('weapon');
-                    return bot;
+                        return;
+                    }
+                    origHandle(item);
                 };
             }
 
