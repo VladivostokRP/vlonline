@@ -1,5 +1,79 @@
-// js/player.js v11 — CharacterRenderer от Google AI + наши анимации/бодрость/botset/z-order
+// js/player.js v12 — CharacterRenderer (Google AI база + анимации) + рандом пола/одежды/инвентаря/документов
 
+// ===== КАТАЛОГИ ДЛЯ РАНДОМА =====
+const _BOT_CATALOG = {
+    maleFirstNames: ['Иван', 'Алексей', 'Дмитрий', 'Артём', 'Максим', 'Сергей', 'Кирилл', 'Егор', 'Андрей', 'Николай', 'Владимир', 'Павел', 'Александр', 'Михаил', 'Денис', 'Роман', 'Олег', 'Виктор', 'Антон', 'Илья'],
+    femaleFirstNames: ['Анна', 'Мария', 'Елена', 'Ольга', 'Наталья', 'Ирина', 'Татьяна', 'Светлана', 'Екатерина', 'Юлия', 'Дарья', 'Анастасия', 'Виктория', 'Полина', 'Софья', 'Алина', 'Ксения', 'Валерия', 'Вероника', 'Марина'],
+    lastNames: ['Сидоров', 'Морозов', 'Волков', 'Соколов', 'Лебедев', 'Новиков', 'Орлов', 'Козлов', 'Петров', 'Иванов', 'Смирнов', 'Кузнецов', 'Попов', 'Васильев', 'Зайцев', 'Павлов', 'Семёнов', 'Голубев', 'Виноградов', 'Богданов'],
+    hairColors: ['#1c1917', '#3f2305', '#78350f', '#a16207', '#d97706', '#fbbf24', '#9ca3af', '#ffffff', '#7c2d12', '#292524'],
+    skinColors: ['#f1c29b', '#d49a6a', '#a67c52', '#8b6f47', '#6b5344', '#3d2817', '#f5d0b0', '#c68e5b'],
+    maleHairstyles: ['short', 'fade', 'quiff'],
+    femaleHairstyles: ['long', 'wavy', 'bun', 'ponytail', 'braid', 'short'],
+    tops: [
+        { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true, sleeve: 'long' },
+        { color: '#374151', shade: '#1f2937', style: 'hoodie', hood: true, sleeve: 'long' },
+        { color: '#7f1d1d', shade: '#450a0a', style: 'hoodie', hood: true, sleeve: 'long' },
+        { color: '#1e3a8a', shade: '#172554', style: 'suit', hood: false, tieColor: '#dc2626', sleeve: 'long' },
+        { color: '#e2e8f0', shade: '#94a3b8', style: 'tshirt', hood: false, sleeve: 'short' },
+        { color: '#065f46', shade: '#064e3b', style: 'jacket', hood: false, sleeve: 'long' },
+        { color: '#7c2d12', shade: '#7c2d12', style: 'shirt', hood: false, sleeve: 'long' },
+        { color: '#4c1d95', shade: '#2e1065', style: 'hoodie', hood: true, sleeve: 'long' },
+        { color: '#be185d', shade: '#831843', style: 'jacket', hood: false, sleeve: 'long' },
+        { color: '#0c4a6e', shade: '#075985', style: 'shirt', hood: false, sleeve: 'long' },
+        { color: '#854d0e', shade: '#713f12', style: 'tshirt', hood: false, sleeve: 'short' },
+        { color: '#14532d', shade: '#052e16', style: 'hoodie', hood: true, sleeve: 'long' }
+    ],
+    legs: [
+        { color: '#111827', shade: '#030712', style: 'jeans' },
+        { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
+        { color: '#27272a', shade: '#18181b', style: 'pants' },
+        { color: '#44403c', shade: '#292524', style: 'cargo' },
+        { color: '#1e293b', shade: '#0f172a', style: 'suit_pants' },
+        { color: '#78350f', shade: '#451a03', style: 'cargo' }
+    ],
+    femaleLegs: [
+        { color: '#111827', shade: '#030712', style: 'jeans' },
+        { color: '#1e3a8a', shade: '#172554', style: 'jeans' },
+        { color: '#27272a', shade: '#18181b', style: 'pants' },
+        { color: '#1e293b', shade: '#0f172a', style: 'skirt' },
+        { color: '#0f172a', shade: '#020617', style: 'skirt' }
+    ],
+    shoes: [
+        { color: '#111827', sole: '#f8fafc', style: 'sneakers' },
+        { color: '#78350f', sole: '#451a03', style: 'boots' },
+        { color: '#1e293b', sole: '#0f172a', style: 'dress_shoes' },
+        { color: '#991b1b', sole: '#7f1d1d', style: 'sneakers' },
+        { color: '#3f3f46', sole: '#e4e4e7', style: 'sneakers' }
+    ],
+    femaleShoes: [
+        { color: '#111827', sole: '#f8fafc', style: 'sneakers' },
+        { color: '#78350f', sole: '#451a03', style: 'boots' },
+        { color: '#1e293b', sole: '#0f172a', style: 'dress_shoes' },
+        { color: '#0f172a', sole: '#1e293b', style: 'heels' },
+        { color: '#7f1d1d', sole: '#450a0a', style: 'heels' }
+    ],
+    inventoryItems: [
+        { id: 'medkit', chance: 0.25, min: 1, max: 2 },
+        { id: 'bandage', chance: 0.35, min: 1, max: 3 },
+        { id: 'coffee', chance: 0.2, min: 1, max: 2 },
+        { id: 'water', chance: 0.3, min: 1, max: 2 },
+        { id: 'bread', chance: 0.25, min: 1, max: 2 },
+        { id: 'phone', chance: 0.6, min: 1, max: 1 },
+        { id: 'wallet', chance: 0.7, min: 1, max: 1 },
+        { id: 'keys', chance: 0.5, min: 1, max: 1 },
+        { id: 'cigarettes', chance: 0.3, min: 1, max: 1 },
+        { id: 'lighter', chance: 0.2, min: 1, max: 1 }
+    ],
+    documents: {
+        passport: 0.95,
+        medcard: 0.55,
+        driver_license: 0.45,
+        weapon_license: 0.08,
+        military_id: 0.35
+    }
+};
+
+// ===== CHARACTER RENDERER (Google AI база + анимации/оверлеи) =====
 const CharacterRenderer = {
     _shade(hex, amt) {
         let c = (hex || '#cccccc').replace('#', '');
@@ -33,8 +107,6 @@ const CharacterRenderer = {
         const air = z > 1 ? Math.min(1, z / 35) : 0;
         const s = Math.sin(phase || 0);
         const c = Math.cos(phase || 0);
-
-        // Специальные позы для анимаций
         if (animState === 'surrender' || animState === 'cuffed') {
             return { swingL: -0.9, swingR: 0.9, armL: -0.95, armR: -0.95, bobY: 0, hipSway: 0, hairWave: 0, customArmL: null, customArmR: null };
         }
@@ -48,13 +120,11 @@ const CharacterRenderer = {
             const zones = [-30, 0, 20, 40];
             const zi = Math.min(zones.length - 1, Math.floor(animProgress * zones.length));
             const dirToT = (targetX >= selfX ? 1 : -1);
-            return { swingL: 0, swingR: 0, armL: 0, armR: 0, bobY: Math.abs(Math.sin(phase * 2)) * 2, hipSway: 0, hairWave: 0,
-                customArmL: { x: dirToT * 16, y: zones[zi] }, customArmR: { x: dirToT * 22, y: zones[zi] } };
+            return { swingL: 0, swingR: 0, armL: 0, armR: 0, bobY: Math.abs(Math.sin(phase * 2)) * 2, hipSway: 0, hairWave: 0, customArmL: { x: dirToT * 16, y: zones[zi] }, customArmR: { x: dirToT * 22, y: zones[zi] } };
         }
         if (animState === 'handshake' && targetX !== undefined) {
             const dirToT = (targetX >= selfX ? 1 : -1);
-            return { swingL: s * 0.3, swingR: 0.6, armL: s * 0.3, armR: 0.6, bobY: Math.abs(c) * 0.8, hipSway: isFemale ? s * 0.4 : s * 0.15, hairWave: s * 1.8,
-                customArmL: null, customArmR: { x: dirToT * 26, y: 20 } };
+            return { swingL: s * 0.3, swingR: 0.6, armL: s * 0.3, armR: 0.6, bobY: Math.abs(c) * 0.8, hipSway: isFemale ? s * 0.4 : s * 0.15, hairWave: s * 1.8, customArmL: null, customArmR: { x: dirToT * 26, y: 20 } };
         }
         if (animState === 'kiss') {
             return { swingL: -0.3, swingR: 0.3, armL: -0.3, armR: 0.3, bobY: 0, hipSway: 0, hairWave: 0, customArmL: null, customArmR: null };
@@ -82,8 +152,6 @@ const CharacterRenderer = {
         if (animState === 'lie' || animState === 'sleep') {
             return { swingL: 0, swingR: 0, armL: 0, armR: 0, bobY: 0, hipSway: 0, hairWave: 0, customArmL: null, customArmR: null };
         }
-
-        // Стандартная анимация
         return {
             swingL: air ? -0.45 : s * (0.42 + spd * 0.22),
             swingR: air ? 0.38 : -s * (0.42 + spd * 0.22),
@@ -95,7 +163,6 @@ const CharacterRenderer = {
             customArmL: null, customArmR: null
         };
     },
-
     drawHumanoid(ctx, opts) {
         if (!ctx || !opts) return;
         const {
@@ -106,30 +173,23 @@ const CharacterRenderer = {
             targetX = undefined, targetY = undefined,
             isCrouch = false, isRunning = false, punchProgress = 0, punchSide = 1
         } = opts;
-
         const m = this._getMetrics(gender);
         const anim = this._getAnim(phase, speedNorm, z, m.isFemale, animState, animProgress, targetX, x);
         const dirMode = (dir === 'left' || dir === 'right') ? 'side' : dir;
         const flipX = dir === 'left' ? -1 : 1;
-
         ctx.save();
         ctx.translate(x, y);
         this._drawShadow(ctx, scale, z, m.hipW, animState);
-
         const lying = (animState === 'lie' || animState === 'sleep');
         if (lying) { ctx.translate(0, 38); ctx.rotate(Math.PI * 0.5); }
-
         ctx.translate(0, -z);
         ctx.scale(scale * flipX, scale);
-
         let extraTilt = 0;
         if (animState === 'kiss' && targetX !== undefined) extraTilt = (targetX >= x ? 1 : -1) * 0.22;
         if (animState === 'frisk' && targetX !== undefined) extraTilt = (targetX >= x ? 1 : -1) * 0.30;
         if (extraTilt !== 0) ctx.rotate(extraTilt);
-
         const crouchOffset = (isCrouch || animState === 'sit') ? 11 : 0;
         if (crouchOffset > 0) ctx.translate(0, crouchOffset * 0.5);
-
         if (dirMode === 'up') {
             this._drawLegsAndShoes(ctx, m, anim, equipment, skinColor, dirMode, animState);
             this._drawTorso(ctx, m, anim, equipment, skinColor, dirMode, gender, animState);
@@ -151,13 +211,10 @@ const CharacterRenderer = {
             this._drawHeadAndFace(ctx, m, anim, equipment, skinColor, hairColor, hairstyle, dirMode, gender, animState);
             this._drawSideLimb(ctx, m, anim, equipment, skinColor, true, true, animState);
         }
-
         this._drawOverlays(ctx, m, anim, equipment, skinColor, hairColor, animState, animProgress, cuffed, phase, gender);
         if (punchProgress > 0) this._drawPunch(ctx, m, anim, equipment, skinColor, dir, punchProgress, punchSide);
-
         ctx.restore();
     },
-
     _drawShadow(ctx, scale, z, hipW, animState) {
         const shrink = Math.max(0.45, 1 - z / 110);
         ctx.save();
@@ -172,7 +229,6 @@ const CharacterRenderer = {
         ctx.fill();
         ctx.restore();
     },
-
     _drawLegsAndShoes(ctx, m, anim, eq, skin, dirMode, animState) {
         const pantsColor = eq.legs?.color || '#2b3544';
         const shoeColor = eq.shoes?.color || '#1c1f26';
@@ -181,7 +237,6 @@ const CharacterRenderer = {
         const isSkirt = eq.legs?.style === 'skirt';
         const hipBaseY = -m.legH - anim.bobY;
         const spread = m.isFemale ? m.hipW * 0.24 : m.hipW * 0.27;
-
         if (animState === 'sit') {
             [-1, 1].forEach((side) => {
                 const hipX = side * spread;
@@ -207,7 +262,6 @@ const CharacterRenderer = {
             });
             return;
         }
-
         [-1, 1].forEach((side) => {
             const sw = side === -1 ? anim.swingL : anim.swingR;
             const lift = Math.max(0, -sw * 5.5);
@@ -244,7 +298,6 @@ const CharacterRenderer = {
             ctx.restore();
         });
     },
-
     _drawSideLimb(ctx, m, anim, eq, skin, isFront, isArm, animState) {
         const sw = isFront ? (isArm ? anim.armR : anim.swingR) : (isArm ? anim.armL : anim.swingL);
         const pivotY = isArm ? (-m.legH - m.torsoH + 4 - anim.bobY) : (-m.legH - anim.bobY);
@@ -269,7 +322,6 @@ const CharacterRenderer = {
         }
         ctx.restore();
     },
-
     _drawTorso(ctx, m, anim, eq, skin, dirMode, gender, animState) {
         const hipY = -m.legH - anim.bobY;
         const topY = hipY - m.torsoH;
@@ -302,7 +354,6 @@ const CharacterRenderer = {
         }
         ctx.restore();
     },
-
     _drawFrontBackTorso(ctx, m, topY, waistY, hipY, sway, topColor, eq, dirMode, gender) {
         const sh = m.shoulderW * 0.5;
         const wa = m.waistW * 0.5;
@@ -344,7 +395,6 @@ const CharacterRenderer = {
             ctx.beginPath(); ctx.moveTo(0, topY + 4); ctx.lineTo(sway * 0.8, hipY + 2); ctx.stroke();
         }
     },
-
     _drawSideTorso(ctx, m, topY, waistY, hipY, topColor, eq, gender) {
         const backX = -6.5;
         const chestX = m.isFemale ? 9.8 : 7.5;
@@ -364,12 +414,10 @@ const CharacterRenderer = {
         ctx.closePath();
         ctx.fill();
     },
-
     _drawArms(ctx, m, anim, eq, skin, dirMode, animState, animProgress, targetX, selfX) {
         const shY = -m.legH - m.torsoH + 3.5 - anim.bobY;
         const sleeveCol = eq.body_2?.sleeve === 'long' ? eq.body_2.color : (eq.body_1?.sleeve === 'long' ? eq.body_1.color : skin);
         [-1, 1].forEach((side) => {
-            let sw = side === -1 ? anim.armL : anim.armR;
             const shX = side * (m.shoulderW * 0.5 + m.armW * 0.36);
             const customPos = side === -1 ? anim.customArmL : anim.customArmR;
             ctx.save();
@@ -384,6 +432,7 @@ const CharacterRenderer = {
                 ctx.fillStyle = skin;
                 ctx.beginPath(); ctx.arc(0, Math.min(len, m.armH) - 1.5, m.armW * 0.44, 0, Math.PI * 2); ctx.fill();
             } else {
+                const sw = side === -1 ? anim.armL : anim.armR;
                 ctx.rotate(sw * 0.25);
                 ctx.fillStyle = this._shade(sleeveCol, side === -1 ? -6 : 6);
                 ctx.beginPath(); ctx.roundRect(-m.armW * 0.5, 0, m.armW, m.armH - 3, m.armW * 0.46); ctx.fill();
@@ -393,7 +442,6 @@ const CharacterRenderer = {
             ctx.restore();
         });
     },
-
     _drawHeadAndFace(ctx, m, anim, eq, skin, hairColor, hairstyle, dirMode, gender, animState) {
         const headY = -m.legH - m.torsoH - m.headRy - 2.5 - anim.bobY;
         ctx.save();
@@ -436,7 +484,6 @@ const CharacterRenderer = {
         this._drawFrontHair(ctx, m, anim, hairColor, hairstyle, dirMode);
         ctx.restore();
     },
-
     _drawBackHair(ctx, m, anim, hairColor, style, dirMode, gender) {
         const headY = -m.legH - m.torsoH - m.headRy - 2.5 - anim.bobY;
         const darkHair = this._shade(hairColor, -22);
@@ -480,7 +527,6 @@ const CharacterRenderer = {
         }
         ctx.restore();
     },
-
     _drawFrontHair(ctx, m, anim, hairColor, style, dirMode) {
         const hiLight = this._shade(hairColor, 20);
         const rx = m.headRx + 0.8;
@@ -519,7 +565,6 @@ const CharacterRenderer = {
         ctx.arc(0, -ry * 0.45, rx * 0.55, Math.PI * 1.15, Math.PI * 1.85);
         ctx.stroke();
     },
-
     _drawOverlays(ctx, m, anim, eq, skin, hairColor, animState, animProgress, cuffed, phase, gender) {
         const headY = -m.legH - m.torsoH - m.headRy - 2.5 - anim.bobY;
         const shY = -m.legH - m.torsoH + 3.5 - anim.bobY;
@@ -556,7 +601,6 @@ const CharacterRenderer = {
             ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(20, shY + 18, 4, 0, Math.PI * 2); ctx.fill();
         }
     },
-
     _drawPunch(ctx, m, anim, eq, skin, dir, punchProgress, punchSide) {
         const p = Math.sin(punchProgress * Math.PI);
         let dx = 0, dy = 0;
@@ -585,6 +629,7 @@ const CharacterRenderer = {
     }
 };
 
+// ===== ANIMATION SYSTEM =====
 const AnimationSystem = {
     active: null,
     catalog: {
@@ -625,6 +670,7 @@ const AnimationSystem = {
     getTarget() { return this.active ? this.active.target : null; }
 };
 
+// ===== BOT AI =====
 const BotAI = {
     _dirVec(d) {
         const m = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0], down_left: [-0.7, 0.7], down_right: [0.7, 0.7], up_left: [-0.7, -0.7], up_right: [0.7, -0.7] };
@@ -676,7 +722,7 @@ const BotAI = {
         let eq = null;
         if (b.factionId) eq = PlayerManager.buildFactionUniformEquipment(b.factionId, b.uniformId || 'default');
         else if (b.visualStyle) eq = b.visualStyle;
-        else eq = { head_1: null, head_2: null, body_1: { color: '#f1f5f9', style: 'tshirt' }, body_2: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true }, body_3: null, legs: { color: '#111827', shade: '#030712', style: 'jeans' }, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
+        else eq = { head_1: null, head_2: null, body_1: { color: '#f1f5f9', style: 'tshirt', sleeve: 'short' }, body_2: { color: '#1e293b', shade: '#0f172a', style: 'hoodie', hood: true, sleeve: 'long' }, body_3: null, legs: { color: '#111827', shade: '#030712', style: 'jeans' }, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
         const skin = (b.appearance && b.appearance.skinColor) || '#f1c29b';
         const hair = (b.appearance && b.appearance.hairColor) || '#292524';
         const gender = (b.appearance && b.appearance.gender) || 'male';
@@ -705,6 +751,7 @@ const BotAI = {
     }
 };
 
+// ===== BOTSET MANAGER =====
 const BotSetManager = {
     mode: 'idle', selectedBot: null, offX: 0, offY: 0, bannerTimer: 0,
     enter() {
@@ -756,7 +803,7 @@ const BotSetManager = {
         const fields = [
             ['fullName', 'Имя', 'text', b.fullName], ['age', 'Возраст', 'number', b.age], ['hp', 'HP', 'number', b.hp],
             ['gender', 'Пол (male/female)', 'text', gender],
-            ['hairstyle', 'Прическа (short/long/wavy/bun/ponytail/braid)', 'text', hairstyle],
+            ['hairstyle', 'Прическа (short/long/wavy/bun/ponytail/braid/fade/quiff)', 'text', hairstyle],
             ['wantedLevel', 'Розыск 0-10', 'number', b.wantedLevel || 0], ['wantedReason', 'Причина розыска', 'text', b.wantedReason || ''],
             ['factionId', 'Фракция (government/mvd/fsb/army/hospital/пусто)', 'text', b.factionId || ''],
             ['rank', 'Ранг 0-10', 'number', b.rank || 0], ['tag', 'Тэг', 'text', b.tag || ''], ['department', 'Отдел', 'text', b.department || ''],
@@ -783,15 +830,16 @@ const BotSetManager = {
             b.factionId = d.factionId || null; b.rank = parseInt(d.rank) || 0; b.tag = d.tag || ''; b.department = d.department || ''; b.patrol = d.patrol === 'true';
             b.appearance = b.appearance || {}; b.appearance.gender = d.gender || 'male'; b.appearance.hairstyle = d.hairstyle || (b.appearance.gender === 'female' ? 'long' : 'short');
             b.appearance.hairColor = d.hairColor; b.appearance.skinColor = d.skinColor; b.appearance.hasCap = d.hasCap === 'true'; b.appearance.hasGlasses = d.hasGlasses === 'true';
-            b.appearance.top = b.appearance.top || {}; b.appearance.top.color = d.topColor; b.appearance.top.style = 'hoodie'; b.appearance.top.shade = d.topColor; b.appearance.top.hood = true;
+            b.appearance.top = b.appearance.top || {}; b.appearance.top.color = d.topColor; b.appearance.top.style = 'hoodie'; b.appearance.top.shade = d.topColor; b.appearance.top.hood = true; b.appearance.top.sleeve = 'long';
             b.appearance.leg = b.appearance.leg || {}; b.appearance.leg.color = d.legColor; b.appearance.leg.style = 'jeans'; b.appearance.leg.shade = d.legColor;
-            if (!b.factionId) b.visualStyle = { head_1: b.appearance.hasCap ? { color: '#18181b', style: 'cap' } : null, head_2: b.appearance.hasGlasses ? { style: 'glasses' } : null, body_1: { color: '#f1f5f9', style: 'tshirt' }, body_2: b.appearance.top, body_3: null, legs: b.appearance.leg, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
+            if (!b.factionId) b.visualStyle = { head_1: b.appearance.hasCap ? { color: '#18181b', style: 'cap' } : null, head_2: b.appearance.hasGlasses ? { style: 'glasses' } : null, body_1: { color: '#f1f5f9', style: 'tshirt', sleeve: 'short' }, body_2: b.appearance.top, body_3: null, legs: b.appearance.leg, shoes: { color: '#1f2937', sole: '#e2e8f0', style: 'sneakers' } };
             ov.remove(); this.mode = 'idle'; HudManager._addSystemMessage('[BotSet] Настройки ' + b.fullName + ' применены.', '#4ade80');
         };
     }
 };
 BotSetManager._bind();
 
+// ===== PLAYER MANAGER =====
 const PlayerManager = {
     x: 683, y: 635, z: 0, vz: 0, dir: 'down', phase: 0, speedNorm: 0,
     isCrouch: false, isRunning: false, showNick: true,
@@ -799,8 +847,8 @@ const PlayerManager = {
     tiredness: 0, mood: 80, sleepDebt: 0, isSleeping: false, lastActiveTime: Date.now(),
     equipment: {
         head_1: null, head_2: null,
-        body_1: { color: '#f8fafc', style: 'tshirt' },
-        body_2: { color: '#181b22', shade: '#0f1116', style: 'hoodie', hood: true },
+        body_1: { color: '#f8fafc', style: 'tshirt', sleeve: 'short' },
+        body_2: { color: '#181b22', shade: '#0f1116', style: 'hoodie', hood: true, sleeve: 'long' },
         body_3: null,
         legs: { color: '#1e2430', shade: '#131720', style: 'jeans' },
         shoes: { color: '#111827', sole: '#f8fafc', style: 'sneakers' }
@@ -909,11 +957,11 @@ const PlayerManager = {
         return this.equipment;
     },
     buildFactionUniformEquipment(factionId, uniformId) {
-        if (factionId === 'hospital') return { head_1: null, head_2: null, body_1: { color: '#bae6fd', style: 'tshirt' }, body_2: { color: '#f8fafc', shade: '#cbd5e1', style: 'hospital', hood: false, tieColor: '#0284c7' }, body_3: null, legs: { color: '#e2e8f0', shade: '#94a3b8', style: 'pants' }, shoes: { color: '#f8fafc', sole: '#94a3b8', style: 'sneakers' } };
-        if (factionId === 'mvd') return { head_1: { color: '#172554', bandColor: '#dc2626', style: 'peaked_cap' }, head_2: null, body_1: { color: '#e0f2fe', style: 'tshirt' }, body_2: { color: '#172554', shade: '#0f172a', style: 'uniform', hood: false, tieColor: '#991b1b' }, body_3: (uniformId && uniformId.includes('omon')) ? { color: '#111827', style: 'vest' } : null, legs: { color: '#172554', shade: '#0f172a', stripe: '#dc2626', style: 'pants' }, shoes: { color: '#090d16', sole: '#1e293b', style: 'boots' } };
-        if (factionId === 'fsb') return { head_1: { color: '#111827', style: 'beanie' }, head_2: { color: '#090d16', style: 'mask' }, body_1: { color: '#1f2937', style: 'tshirt' }, body_2: { color: '#111827', shade: '#030712', style: 'uniform', hood: false }, body_3: { color: '#090d16', style: 'vest' }, legs: { color: '#111827', shade: '#030712', style: 'pants' }, shoes: { color: '#030712', sole: '#1f2937', style: 'boots' } };
-        if (factionId === 'army' || factionId === 'fsin') return { head_1: { color: '#365314', bandColor: '#1a2e05', style: 'peaked_cap' }, head_2: null, body_1: { color: '#4d7c0f', style: 'tshirt' }, body_2: { color: '#3f6212', shade: '#1a2e05', style: 'uniform', hood: false }, body_3: null, legs: { color: '#365314', shade: '#1a2e05', style: 'pants' }, shoes: { color: '#1c1917', sole: '#0c0a09', style: 'boots' } };
-        return { head_1: null, head_2: null, body_1: { color: '#ffffff', style: 'tshirt' }, body_2: { color: '#1e293b', shade: '#0f172a', style: 'suit', hood: false, tieColor: '#1d4ed8' }, body_3: null, legs: { color: '#1e293b', shade: '#0f172a', style: 'pants' }, shoes: { color: '#090d16', sole: '#334155', style: 'shoes' } };
+        if (factionId === 'hospital') return { head_1: null, head_2: null, body_1: { color: '#bae6fd', style: 'tshirt', sleeve: 'short' }, body_2: { color: '#f8fafc', shade: '#cbd5e1', style: 'hospital', hood: false, tieColor: '#0284c7', sleeve: 'long' }, body_3: null, legs: { color: '#e2e8f0', shade: '#94a3b8', style: 'pants' }, shoes: { color: '#f8fafc', sole: '#94a3b8', style: 'sneakers' } };
+        if (factionId === 'mvd') return { head_1: { color: '#172554', bandColor: '#dc2626', style: 'peaked_cap' }, head_2: null, body_1: { color: '#e0f2fe', style: 'tshirt', sleeve: 'short' }, body_2: { color: '#172554', shade: '#0f172a', style: 'uniform', hood: false, tieColor: '#991b1b', sleeve: 'long' }, body_3: (uniformId && uniformId.includes('omon')) ? { color: '#111827', style: 'vest' } : null, legs: { color: '#172554', shade: '#0f172a', stripe: '#dc2626', style: 'pants' }, shoes: { color: '#090d16', sole: '#1e293b', style: 'boots' } };
+        if (factionId === 'fsb') return { head_1: { color: '#111827', style: 'beanie' }, head_2: { color: '#090d16', style: 'mask' }, body_1: { color: '#1f2937', style: 'tshirt', sleeve: 'short' }, body_2: { color: '#111827', shade: '#030712', style: 'uniform', hood: false, sleeve: 'long' }, body_3: { color: '#090d16', style: 'vest' }, legs: { color: '#111827', shade: '#030712', style: 'pants' }, shoes: { color: '#030712', sole: '#1f2937', style: 'boots' } };
+        if (factionId === 'army' || factionId === 'fsin') return { head_1: { color: '#365314', bandColor: '#1a2e05', style: 'peaked_cap' }, head_2: null, body_1: { color: '#4d7c0f', style: 'tshirt', sleeve: 'short' }, body_2: { color: '#3f6212', shade: '#1a2e05', style: 'uniform', hood: false, sleeve: 'long' }, body_3: null, legs: { color: '#365314', shade: '#1a2e05', style: 'pants' }, shoes: { color: '#1c1917', sole: '#0c0a09', style: 'boots' } };
+        return { head_1: null, head_2: null, body_1: { color: '#ffffff', style: 'tshirt', sleeve: 'short' }, body_2: { color: '#1e293b', shade: '#0f172a', style: 'suit', hood: false, tieColor: '#1d4ed8', sleeve: 'long' }, body_3: null, legs: { color: '#1e293b', shade: '#0f172a', style: 'pants' }, shoes: { color: '#090d16', sole: '#334155', style: 'shoes' } };
     },
     drawPlayer(ctx) {
         const eq = this.getActiveRenderEquipment();
@@ -966,6 +1014,75 @@ const PlayerManager = {
                 window.__vlFrameDrawn = false;
                 origRender(deltaTime);
             };
+
+            // Хук спавна бота с рандомом
+            if (typeof BotManager !== 'undefined') {
+                const origSpawn = BotManager.spawnBot.bind(BotManager);
+                BotManager.spawnBot = function (customName) {
+                    const bot = origSpawn(customName);
+                    // Рандом пола 50/50
+                    const isFemale = Math.random() < 0.5;
+                    bot.appearance = bot.appearance || {};
+                    bot.appearance.gender = isFemale ? 'female' : 'male';
+                    // Рандом имени
+                    const firstPool = isFemale ? _BOT_CATALOG.femaleFirstNames : _BOT_CATALOG.maleFirstNames;
+                    const firstName = firstPool[Math.floor(Math.random() * firstPool.length)];
+                    const lastName = _BOT_CATALOG.lastNames[Math.floor(Math.random() * _BOT_CATALOG.lastNames.length)];
+                    // Женские фамилии обычно с "а" на конце
+                    const finalLastName = isFemale && !lastName.endsWith('а') && !lastName.endsWith('я') ? lastName + 'а' : lastName;
+                    if (!customName) {
+                        bot.fullName = firstName + ' ' + finalLastName;
+                    }
+                    bot.firstName = firstName;
+                    bot.lastName = finalLastName;
+                    // Рандом внешности
+                    bot.appearance.hairColor = _BOT_CATALOG.hairColors[Math.floor(Math.random() * _BOT_CATALOG.hairColors.length)];
+                    bot.appearance.skinColor = _BOT_CATALOG.skinColors[Math.floor(Math.random() * _BOT_CATALOG.skinColors.length)];
+                    bot.appearance.hairstyle = (isFemale ? _BOT_CATALOG.femaleHairstyles : _BOT_CATALOG.maleHairstyles)[Math.floor(Math.random() * (isFemale ? _BOT_CATALOG.femaleHairstyles : _BOT_CATALOG.maleHairstyles).length)];
+                    bot.appearance.hasCap = Math.random() < 0.2;
+                    bot.appearance.hasGlasses = Math.random() < 0.25;
+                    // Рандом одежды
+                    const top = _BOT_CATALOG.tops[Math.floor(Math.random() * _BOT_CATALOG.tops.length)];
+                    const legsPool = isFemale ? _BOT_CATALOG.femaleLegs : _BOT_CATALOG.legs;
+                    const leg = legsPool[Math.floor(Math.random() * legsPool.length)];
+                    const shoesPool = isFemale ? _BOT_CATALOG.femaleShoes : _BOT_CATALOG.shoes;
+                    const shoe = shoesPool[Math.floor(Math.random() * shoesPool.length)];
+                    bot.appearance.top = { ...top };
+                    bot.appearance.leg = { ...leg };
+                    bot.appearance.shoe = { ...shoe };
+                    bot.visualStyle = {
+                        head_1: bot.appearance.hasCap ? { color: '#18181b', style: 'cap' } : null,
+                        head_2: bot.appearance.hasGlasses ? { style: 'glasses' } : null,
+                        body_1: { color: '#f1f5f9', style: 'tshirt', sleeve: 'short' },
+                        body_2: bot.appearance.top,
+                        body_3: null,
+                        legs: bot.appearance.leg,
+                        shoes: bot.appearance.shoe
+                    };
+                    // Рандом инвентаря
+                    bot.pockets = [];
+                    _BOT_CATALOG.inventoryItems.forEach((item) => {
+                        if (Math.random() < item.chance) {
+                            const count = item.min + Math.floor(Math.random() * (item.max - item.min + 1));
+                            bot.pockets.push({ id: item.id, name: item.id, count: count });
+                        }
+                    });
+                    // Рандом денег (0-15000)
+                    bot.cash = Math.floor(Math.random() * 15000);
+                    // Рандом документов
+                    bot.documents = {};
+                    Object.keys(_BOT_CATALOG.documents).forEach((docId) => {
+                        bot.documents[docId] = Math.random() < _BOT_CATALOG.documents[docId];
+                    });
+                    // Паспорт почти всегда есть
+                    if (!bot.documents.passport) bot.documents.passport = true;
+                    // Лицензии
+                    bot.licenses = [];
+                    if (bot.documents.driver_license) bot.licenses.push('driver_b');
+                    if (bot.documents.weapon_license) bot.licenses.push('weapon');
+                    return bot;
+                };
+            }
 
             if (HudManager._handleSlashCommand) {
                 const prevSlash = HudManager._handleSlashCommand.bind(HudManager);
