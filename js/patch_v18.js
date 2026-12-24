@@ -1,37 +1,33 @@
-// js/patch_v18.js — исправление ввода, красивые анимации, капюшон сзади, анимация наручников
-(function() {
-    'use strict';
+// ===== 1. ИСПРАВЛЕННЫЙ INPUT GUARD (блокирует только хоткеи, не буквы) =====
+const HOTKEY_ONLY = new Set([
+    'KeyQ', 'KeyP', 'KeyZ', 'KeyE', 'KeyT', 'KeyI', 'KeyF', 'KeyG',
+    'KeyY', 'KeyU', 'KeyO', 'KeyJ', 'KeyK', 'KeyL', 'KeyN', 'KeyM',
+    'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyC', 'KeyV', 'KeyB',
+    'KeyH', 'KeyX', 'Space', 'Escape', 'Tab', 'Enter',
+    'Slash', 'NumpadDivide', 'Backquote',
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'
+]);
 
-    // ===== 1. ИСПРАВЛЕННЫЙ INPUT GUARD (блокирует только хоткеи, не буквы) =====
-    const HOTKEY_ONLY = new Set([
-        'KeyQ', 'KeyP', 'KeyZ', 'KeyE', 'KeyT', 'KeyI', 'KeyF', 'KeyG',
-        'KeyY', 'KeyU', 'KeyO', 'KeyJ', 'KeyK', 'KeyL', 'KeyN', 'KeyM',
-        'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyC', 'KeyV', 'KeyB',
-        'KeyH', 'KeyX', 'Space', 'Escape', 'Tab', 'Enter',
-        'Slash', 'NumpadDivide', 'Backquote',
-        'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-        'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'
-    ]);
-
-    // Удаляем старые обработчики если есть
-    if (window.__vlInputGuardInstalled) {
-        console.log('[Patch v18] Input guard уже установлен, пропускаем');
-    } else {
-        window.addEventListener('keydown', (e) => {
-            const el = document.activeElement;
-            if (!el) return;
-            const tag = el.tagName;
-            const isInput = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable);
-            if (!isInput) return;
-            // Блокируем ТОЛЬКО хоткеи, буквы и цифры пропускаем
-            if (HOTKEY_ONLY.has(e.code)) {
-                e.stopImmediatePropagation();
-                e.preventDefault();
-            }
-        }, true);
-        window.__vlInputGuardInstalled = true;
-        console.log('[Patch v18] Input guard установлен. Буквы и цифры работают в полях ввода.');
-    }
+// Удаляем старые обработчики если есть
+if (window.__vlInputGuardInstalled) {
+    console.log('[Patch v18] Input guard уже установлен, пропускаем');
+} else {
+    window.addEventListener('keydown', (e) => {
+        const el = document.activeElement;
+        if (!el) return;
+        const tag = el.tagName;
+        const isInput = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable);
+        if (!isInput) return;
+        // Блокируем ТОЛЬКО хоткеи, буквы и цифры пропускаем
+        if (HOTKEY_ONLY.has(e.code)) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+        }
+    }, true);
+    window.__vlInputGuardInstalled = true;
+    console.log('[Patch v18] Input guard установлен. Буквы и цифры работают в полях ввода.');
+}
 
     // ===== 2. НОВЫЙ CHARACTER RENDERER (капюшон сзади, красивые анимации) =====
     const CharacterRenderer = {
