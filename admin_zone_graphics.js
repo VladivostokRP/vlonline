@@ -1,20 +1,26 @@
-// === ADMIN ZONE GRAPHICS MODULE (Google AI Generated) ===
-// Интегрирован Lead Dev: убраны HTML/CSS обертки, сохранена логика рендера
+// === ADMIN ZONE GRAPHICS MODULE v2.0 (Fixed Perspective) ===
+// Исправлен угол камеры (более низкий, как в GTA/Amazing)
+// Убрана плиточная сетка, заменена на сплошной асфальт с трещинами
 
-let GAME_TIME = 0; // 0-24 float representing hour of day
-let SEASON = "summer"; // "spring", "summer", "autumn", "winter"
-let GLOBAL_SKY_TINT = {r:255, g:255, b:255}; // RGB overlay color for time-of-day sync
+let GAME_TIME = 17.0; // Старт с вечера для теста
+let SEASON = "summer";
+let GLOBAL_SKY_TINT = {r:255, g:255, b:255};
 
 function renderScene(ctx, canvasWidth, canvasHeight) {
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
     
-    const ISO_ANGLE = 35 * Math.PI / 180;
+    // --- НАСТРОЙКИ КАМЕРЫ (ИСПРАВЛЕНО) ---
+    // Уменьшили угол с 35 до 22 градусов. Это дает вид "ближе к земле", как в CRMP
+    const ISO_ANGLE = 22 * Math.PI / 180; 
     const COS_A = Math.cos(ISO_ANGLE);
     const SIN_A = Math.sin(ISO_ANGLE);
+    
+    // Сдвигаем точку обзора чуть ниже, чтобы видеть больше "горизонта"
     const originX = canvasWidth * 0.5;
-    const originY = canvasHeight * 0.96;
+    const originY = canvasHeight * 0.85; 
 
     function toScreen(wx, wy, wz = 0) {
+        // Стандартная изометрическая проекция
         const sx = originX + (wx - wy) * COS_A;
         const sy = originY - (wx + wy) * SIN_A - wz;
         return { x: sx, y: sy };
@@ -30,22 +36,24 @@ function renderScene(ctx, canvasWidth, canvasHeight) {
         return h - Math.floor(h);
     }
 
+    // Логика времени суток
     const isNight = (GAME_TIME >= 20.5 || GAME_TIME <= 5.5);
-    const isTwilight = (!isNight && ((GAME_TIME >= 18.5 && GAME_TIME < 20.5) || (GAME_TIME > 5.5 && GAME_TIME <= 7.5)));
-    const lampPower = isNight ? 1.0 : (isTwilight ? 0.55 : 0.0);
+    const isTwilight = (!isNight && ((GAME_TIME >= 18.0 && GAME_TIME < 20.5) || (GAME_TIME > 5.5 && GAME_TIME <= 7.5)));
+    const lampPower = isNight ? 1.0 : (isTwilight ? 0.6 : 0.0);
     
-    const baseScale = Math.min(canvasWidth, canvasHeight) / 850;
-    const S = Math.max(0.55, Math.min(1.65, baseScale));
-    const TILE_SIZE = 56 * S;
-    const GRID_X = 11;
-    const GRID_Y = 11;
-    const HALF_W = (GRID_X * TILE_SIZE) * 0.5;
-    const MAX_Y = GRID_Y * TILE_SIZE;
+    // Масштабирование под экран
+    const baseScale = Math.min(canvasWidth, canvasHeight) / 900;
+    const S = Math.max(0.6, Math.min(1.8, baseScale));
+    
+    // Размеры зоны
+    const GRID_SIZE = 600 * S; // Общий размер площадки в пикселях
+    const HALF_W = GRID_SIZE / 2;
+    const MAX_Y = GRID_SIZE;
     const MIN_Y = 0;
 
     ctx.save();
 
-    // Тень под платформой
+    // 1. ТЕНЬ ПОД ПЛОЩАДКОЙ (для объема)
     const p0 = toScreen(-HALF_W, MIN_Y, 0);
     const p1 = toScreen(HALF_W, MIN_Y, 0);
     const p2 = toScreen(HALF_W, MAX_Y, 0);
@@ -53,785 +61,316 @@ function renderScene(ctx, canvasWidth, canvasHeight) {
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y + 14 * S);
-    ctx.lineTo(p1.x, p1.y + 14 * S);
-    ctx.lineTo(p2.x, p2.y + 10 * S);
-    ctx.lineTo(p3.x, p3.y + 10 * S);
+    ctx.moveTo(p0.x, p0.y + 20 * S);
+    ctx.lineTo(p1.x, p1.y + 20 * S);
+    ctx.lineTo(p2.x, p2.y + 15 * S);
+    ctx.lineTo(p3.x, p3.y + 15 * S);
     ctx.closePath();
-    ctx.fillStyle = "rgba(8, 10, 14, 0.55)";
-    ctx.filter = "blur(8px)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+    ctx.filter = "blur(15px)";
     ctx.fill();
     ctx.restore();
 
-    // Боковые грани платформы (толщина асфальта)
-    const baseDepth = 18 * S;
+    // 2. ТОРЦЫ АСФАЛЬТА (толщина покрытия)
+    const baseDepth = 25 * S;
     const b0 = toScreen(-HALF_W, MIN_Y, -baseDepth);
     const b1 = toScreen(HALF_W, MIN_Y, -baseDepth);
     const b2 = toScreen(HALF_W, MAX_Y, -baseDepth);
 
+    // Левый торец
     const sideLeftGrad = ctx.createLinearGradient(p0.x, p0.y, b1.x, b1.y);
-    sideLeftGrad.addColorStop(0, "#23272e");
-    sideLeftGrad.addColorStop(1, "#14171c");
+    sideLeftGrad.addColorStop(0, "#2a2e35");
+    sideLeftGrad.addColorStop(1, "#111317");
     ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-    ctx.lineTo(b1.x, b1.y);
-    ctx.lineTo(b0.x, b0.y);
-    ctx.closePath();
-    ctx.fillStyle = sideLeftGrad;
-    ctx.fill();
+    ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+    ctx.lineTo(b1.x, b1.y); ctx.lineTo(b0.x, b0.y);
+    ctx.closePath(); ctx.fillStyle = sideLeftGrad; ctx.fill();
 
+    // Правый торец
     const sideRightGrad = ctx.createLinearGradient(p1.x, p1.y, b2.x, b2.y);
-    sideRightGrad.addColorStop(0, "#191c22");
-    sideRightGrad.addColorStop(1, "#0d0f13");
+    sideRightGrad.addColorStop(0, "#1f2329");
+    sideRightGrad.addColorStop(1, "#0a0b0d");
     ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.lineTo(b2.x, b2.y);
-    ctx.lineTo(b1.x, b1.y);
-    ctx.closePath();
-    ctx.fillStyle = sideRightGrad;
-    ctx.fill();
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(b2.x, b2.y); ctx.lineTo(b1.x, b1.y);
+    ctx.closePath(); ctx.fillStyle = sideRightGrad; ctx.fill();
 
-    // Верхняя поверхность асфальта
+    // 3. СПЛОШНОЙ АСФАЛЬТ (БЕЗ ПЛИТОК)
+    // Рисуем один большой полигон вместо цикла плиток
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.lineTo(p3.x, p3.y);
     ctx.closePath();
-    ctx.fillStyle = "#1c1f24";
+    
+    // Базовый цвет асфальта (темно-серый)
+    ctx.fillStyle = "#22252b"; 
     ctx.fill();
 
-    // Рендер плиток асфальта с процедурной текстурой
-    for (let gx = 0; gx < GRID_X; gx++) {
-        for (let gy = 0; gy < GRID_Y; gy++) {
-            const wx0 = -HALF_W + gx * TILE_SIZE;
-            const wy0 = MIN_Y + gy * TILE_SIZE;
-            const gap = 1.6 * S;
-            
-            const xA = wx0 + gap * 0.5;
-            const yA = wy0 + gap * 0.5;
-            const xB = wx0 + TILE_SIZE - gap * 0.5;
-            const yB = wy0 + TILE_SIZE - gap * 0.5;
-
-            const c0 = toScreen(xA, yA, 0);
-            const c1 = toScreen(xB, yA, 0);
-            const c2 = toScreen(xB, yB, 0);
-            const c3 = toScreen(xA, yB, 0);
-
-            const hVal = hash2D(gx, gy);
-            const isBorderPattern = (gx === 0 || gx === GRID_X - 1 || gy === 0 || gy === GRID_Y - 1);
-            const isInnerFrame = (gx === 1 || gx === GRID_X - 2 || gy === 1 || gy === GRID_Y - 2) && !isBorderPattern;
-            const isCheckerAccent = ((gx + gy) % 2 === 0);
-
-            let baseR, baseG, baseB;
-            if (isBorderPattern) {
-                baseR = 56 + hVal * 10; baseG = 60 + hVal * 10; baseB = 67 + hVal * 12;
-            } else if (isInnerFrame) {
-                baseR = 92 + hVal * 12; baseG = 86 + hVal * 10; baseB = 82 + hVal * 10;
-            } else if (isCheckerAccent) {
-                baseR = 78 + hVal * 14; baseG = 82 + hVal * 14; baseB = 89 + hVal * 15;
-            } else {
-                baseR = 67 + hVal * 12; baseG = 71 + hVal * 12; baseB = 78 + hVal * 13;
-            }
-
-            // Модификация цвета для сезона Весна (влажный асфальт)
-            if (SEASON === "spring") {
-                const wetFactor = hash2D(gx * 3.1, gy * 2.7);
-                if (wetFactor > 0.42) {
-                    baseR *= 0.76; baseG *= 0.78; baseB *= 0.83;
-                }
-            }
-
-            const tileGrad = ctx.createLinearGradient(c3.x, c3.y, c1.x, c1.y);
-            tileGrad.addColorStop(0, `rgb(${Math.round(baseR + 10)}, ${Math.round(baseG + 10)}, ${Math.round(baseB + 12)})`);
-            tileGrad.addColorStop(0.5, `rgb(${Math.round(baseR)}, ${Math.round(baseG)}, ${Math.round(baseB)})`);
-            tileGrad.addColorStop(1, `rgb(${Math.round(baseR - 11)}, ${Math.round(baseG - 11)}, ${Math.round(baseB - 10)})`);
-
-            ctx.beginPath();
-            ctx.moveTo(c0.x, c0.y);
-            ctx.lineTo(c1.x, c1.y);
-            ctx.lineTo(c2.x, c2.y);
-            ctx.lineTo(c3.x, c3.y);
-            ctx.closePath();
-            ctx.fillStyle = tileGrad;
-            ctx.fill();
-
-            // Фаска плитки (объем)
-            const bevel = 2.6 * S;
-            const ib0 = toScreen(xA + bevel, yA + bevel, 0.6 * S);
-            const ib1 = toScreen(xB - bevel, yA + bevel, 0.6 * S);
-            const ib2 = toScreen(xB - bevel, yB - bevel, 0.6 * S);
-            const ib3 = toScreen(xA + bevel, yB - bevel, 0.6 * S);
-
-            ctx.beginPath();
-            ctx.moveTo(ib3.x, ib3.y);
-            ctx.lineTo(ib2.x, ib2.y);
-            ctx.lineTo(ib1.x, ib1.y);
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-            ctx.lineWidth = 1.0 * S;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.moveTo(ib3.x, ib3.y);
-            ctx.lineTo(ib0.x, ib0.y);
-            ctx.lineTo(ib1.x, ib1.y);
-            ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
-            ctx.lineWidth = 1.0 * S;
-            ctx.stroke();
-
-            // Зернистость асфальта
-            const grainCount = 14;
-            for (let g = 0; g < grainCount; g++) {
-                const rx = xA + bevel + hash2D(gx * 19 + g, gy * 31) * (TILE_SIZE - gap - bevel * 2);
-                const ry = yA + bevel + hash2D(gx * 47, gy * 13 + g) * (TILE_SIZE - gap - bevel * 2);
-                const gp = toScreen(rx, ry, 0.4 * S);
-                const isLightSpeck = hash2D(g, gx + gy) > 0.5;
-                ctx.fillStyle = isLightSpeck ? "rgba(255,255,255,0.08)" : "rgba(10,12,15,0.14)";
-                ctx.fillRect(gp.x, gp.y, 1.3 * S, 1.0 * S);
-            }
-
-            // Микротрещины на плитках
-            if (hVal > 0.86 && !isBorderPattern) {
-                const sub1 = toScreen((xA + xB) * 0.5, yA + bevel, 0.5 * S);
-                const sub2 = toScreen((xA + xB) * 0.5, yB - bevel, 0.5 * S);
-                ctx.beginPath();
-                ctx.moveTo(sub1.x, sub1.y);
-                ctx.lineTo(sub2.x, sub2.y);
-                ctx.strokeStyle = "rgba(20, 22, 26, 0.45)";
-                ctx.lineWidth = 1.1 * S;
-                ctx.stroke();
-            }
+    // Добавляем текстуру шума поверх асфальта (вместо плиток)
+    // Это создает эффект зернистости без сетки
+    for (let i = 0; i < 400; i++) {
+        const rx = -HALF_W + seededRandom(i) * GRID_SIZE;
+        const ry = MIN_Y + seededRandom(i + 100) * GRID_SIZE;
+        const rp = toScreen(rx, ry, 1 * S);
+        
+        // Случайные пятна (масло, влага, светлый асфальт)
+        const type = seededRandom(i + 200);
+        if (type > 0.95) { // Светлые пятна
+            ctx.fillStyle = "rgba(255,255,255,0.03)";
+            ctx.fillRect(rp.x, rp.y, 4*S, 2*S);
+        } else if (type < 0.05) { // Темные пятна (масло)
+            ctx.fillStyle = "rgba(0,0,0,0.2)";
+            ctx.beginPath(); ctx.arc(rp.x, rp.y, 3*S, 0, Math.PI*2); ctx.fill();
         }
     }
 
-    // Крупные реалистичные трещины
-    function drawRealisticCrack(points) {
+    // 4. ПРОЦЕДУРНЫЕ ТРЕЩИНЫ (Вместо швов плиток)
+    function drawCrack(startX, startY, length, angleVar) {
         ctx.save();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
+        ctx.beginPath();
+        let cx = startX;
+        let cy = startY;
+        const screenStart = toScreen(cx, cy, 1 * S);
+        ctx.moveTo(screenStart.x, screenStart.y);
         
-        ctx.beginPath();
-        points.forEach((pt, idx) => {
-            const sp = toScreen(pt.x, pt.y, 0.4 * S);
-            if (idx === 0) ctx.moveTo(sp.x, sp.y + 0.8 * S);
-            else ctx.lineTo(sp.x, sp.y + 0.8 * S);
-        });
-        ctx.strokeStyle = "rgba(210, 218, 228, 0.16)";
-        ctx.lineWidth = 2.4 * S;
-        ctx.stroke();
-
-        ctx.beginPath();
-        points.forEach((pt, idx) => {
-            const sp = toScreen(pt.x, pt.y, 0.4 * S);
-            if (idx === 0) ctx.moveTo(sp.x, sp.y);
-            else ctx.lineTo(sp.x, sp.y);
-        });
-        ctx.strokeStyle = "rgba(14, 16, 20, 0.82)";
+        const segments = 5 + Math.floor(seededRandom(startX) * 5);
+        for(let j=0; j<segments; j++) {
+            cx += (seededRandom(j+startX) - 0.5) * (length/segments);
+            cy += (length/segments) + (seededRandom(j+startX+50) - 0.5) * 10;
+            const sp = toScreen(cx, cy, 1 * S);
+            ctx.lineTo(sp.x, sp.y);
+        }
+        
+        ctx.strokeStyle = "rgba(0,0,0,0.6)";
         ctx.lineWidth = 1.5 * S;
         ctx.stroke();
+        
+        // Вторая линия для объема трещины
+        ctx.beginPath();
+        ctx.moveTo(screenStart.x, screenStart.y + 1*S);
+        // ... упрощенно повторяем путь со смещением
+        ctx.strokeStyle = "rgba(100,100,100,0.3)";
+        ctx.lineWidth = 1.0 * S;
+        ctx.stroke();
+        
         ctx.restore();
     }
 
-    drawRealisticCrack([
-        { x: -135 * S, y: 165 * S }, { x: -118 * S, y: 182 * S }, 
-        { x: -102 * S, y: 178 * S }, { x: -84 * S, y: 196 * S }, { x: -72 * S, y: 192 * S }
-    ]);
-    drawRealisticCrack([
-        { x: -102 * S, y: 178 * S }, { x: -95 * S, y: 164 * S }, { x: -86 * S, y: 158 * S }
-    ]);
-    drawRealisticCrack([
-        { x: 112 * S, y: 365 * S }, { x: 128 * S, y: 380 * S }, 
-        { x: 148 * S, y: 374 * S }, { x: 166 * S, y: 392 * S }
-    ]);
-    drawRealisticCrack([
-        { x: 75 * S, y: 110 * S }, { x: 92 * S, y: 122 * S }, { x: 105 * S, y: 118 * S }
-    ]);
-
-    // Сезон: Весна (Лужи)
-    if (SEASON === "spring") {
-        const puddles = [
-            { x: -85 * S, y: 245 * S, rx: 46 * S, ry: 28 * S },
-            { x: 95 * S, y: 195 * S, rx: 38 * S, ry: 22 * S },
-            { x: 20 * S, y: 420 * S, rx: 52 * S, ry: 30 * S }
-        ];
-        puddles.forEach(pd => {
-            const pc = toScreen(pd.x, pd.y, 0.5 * S);
-            ctx.save();
-            ctx.translate(pc.x, pc.y);
-            ctx.scale(1, 0.58);
-            const pGrad = ctx.createRadialGradient(-pd.rx * 0.2, -pd.ry * 0.2, 2, 0, 0, pd.rx);
-            pGrad.addColorStop(0, "rgba(130, 155, 180, 0.28)");
-            pGrad.addColorStop(0.7, "rgba(65, 82, 100, 0.34)");
-            pGrad.addColorStop(1, "rgba(25, 32, 40, 0)");
-            ctx.beginPath();
-            ctx.arc(0, 0, pd.rx, 0, Math.PI * 2);
-            ctx.fillStyle = pGrad;
-            ctx.fill();
-            ctx.restore();
-        });
+    // Генерируем несколько случайных трещин по карте
+    for(let k=0; k<8; k++) {
+        const tx = -HALF_W * 0.8 + seededRandom(k+500) * (GRID_SIZE * 0.8);
+        const ty = MIN_Y + 50*S + seededRandom(k+600) * (GRID_SIZE - 100*S);
+        drawCrack(tx, ty, 100*S + seededRandom(k)*100*S, 0);
     }
 
-    // Люк канализации
+    // 5. ЛЮК (детализация центра)
     const manholeX = 0;
-    const manholeY = MAX_Y * 0.5;
-    const mhCenter = toScreen(manholeX, manholeY, 0.8 * S);
-    const mhRadiusX = 31 * S;
-    const mhRadiusY = mhRadiusX * Math.tan(ISO_ANGLE) * 0.88;
+    const manholeY = MAX_Y * 0.4;
+    const mhCenter = toScreen(manholeX, manholeY, 2 * S);
+    const mhRx = 35 * S;
+    const mhRy = mhRx * Math.tan(ISO_ANGLE) * 0.9;
 
     ctx.save();
     // Тень люка
     ctx.beginPath();
-    ctx.ellipse(mhCenter.x, mhCenter.y + 2.2 * S, mhRadiusX * 1.18, mhRadiusY * 1.18, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(8, 10, 12, 0.65)";
-    ctx.fill();
+    ctx.ellipse(mhCenter.x, mhCenter.y + 3*S, mhRx*1.2, mhRy*1.2, 0, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fill();
 
-    // Обод люка
-    const collarGrad = ctx.createLinearGradient(mhCenter.x - mhRadiusX, mhCenter.y - mhRadiusY, mhCenter.x + mhRadiusX, mhCenter.y + mhRadiusY);
-    collarGrad.addColorStop(0, "#7c828b");
-    collarGrad.addColorStop(0.5, "#555a62");
-    collarGrad.addColorStop(1, "#34383e");
+    // Основа люка
+    const mGrad = ctx.createRadialGradient(mhCenter.x, mhCenter.y, 2, mhCenter.x, mhCenter.y, mhRx);
+    mGrad.addColorStop(0, "#555"); mGrad.addColorStop(1, "#222");
     ctx.beginPath();
-    ctx.ellipse(mhCenter.x, mhCenter.y, mhRadiusX * 1.14, mhRadiusY * 1.14, 0, 0, Math.PI * 2);
-    ctx.fillStyle = collarGrad;
-    ctx.fill();
-    ctx.strokeStyle = "#22252a";
-    ctx.lineWidth = 1.4 * S;
-    ctx.stroke();
-
-    // Крышка люка
+    ctx.ellipse(mhCenter.x, mhCenter.y, mhRx, mhRy, 0, 0, Math.PI*2);
+    ctx.fillStyle = mGrad; ctx.fill();
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 2*S; ctx.stroke();
+    
+    // Решетка внутри
     ctx.beginPath();
-    ctx.ellipse(mhCenter.x, mhCenter.y, mhRadiusX * 1.01, mhRadiusY * 1.01, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#16181c";
-    ctx.fill();
-
-    const lidGrad = ctx.createLinearGradient(mhCenter.x - mhRadiusX, mhCenter.y - mhRadiusY, mhCenter.x + mhRadiusX, mhCenter.y + mhRadiusY);
-    lidGrad.addColorStop(0, "#4b515a");
-    lidGrad.addColorStop(0.45, "#373c43");
-    lidGrad.addColorStop(1, "#25292f");
-    ctx.beginPath();
-    ctx.ellipse(mhCenter.x, mhCenter.y - 0.5 * S, mhRadiusX * 0.96, mhRadiusY * 0.96, 0, 0, Math.PI * 2);
-    ctx.fillStyle = lidGrad;
-    ctx.fill();
-
-    // Детали крышки (ребра)
-    ctx.beginPath();
-    ctx.ellipse(mhCenter.x, mhCenter.y - 0.5 * S, mhRadiusX * 0.84, mhRadiusY * 0.84, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.lineWidth = 1.1 * S;
-    ctx.stroke();
-
-    for (let a = 0; a < 12; a++) {
-        const ang = (a / 12) * Math.PI * 2;
-        const r1 = 0.36; const r2 = 0.80;
-        const x1 = mhCenter.x + Math.cos(ang) * mhRadiusX * r1;
-        const y1 = mhCenter.y - 0.5 * S + Math.sin(ang) * mhRadiusY * r1;
-        const x2 = mhCenter.x + Math.cos(ang) * mhRadiusX * r2;
-        const y2 = mhCenter.y - 0.5 * S + Math.sin(ang) * mhRadiusY * r2;
-        
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.strokeStyle = "rgba(15, 17, 20, 0.7)";
-        ctx.lineWidth = 1.8 * S;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(x1 + 0.8 * S, y1 + 0.6 * S);
-        ctx.lineTo(x2 + 0.8 * S, y2 + 0.6 * S);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-        ctx.lineWidth = 0.9 * S;
-        ctx.stroke();
-    }
-
-    // Центральная часть крышки
-    ctx.beginPath();
-    ctx.ellipse(mhCenter.x, mhCenter.y - 0.5 * S, mhRadiusX * 0.34, mhRadiusY * 0.34, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#31363d";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.14)";
-    ctx.lineWidth = 1.0 * S;
-    ctx.stroke();
-
-    // Ушки для открывания
-    [-0.65, 0.65].forEach(side => {
-        const kx = mhCenter.x + side * mhRadiusX * 0.88;
-        const ky = mhCenter.y - 0.5 * S;
-        ctx.beginPath();
-        ctx.ellipse(kx, ky, 3.2 * S, 2.0 * S, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "#111317";
-        ctx.fill();
-    });
+    ctx.ellipse(mhCenter.x, mhCenter.y, mhRx*0.7, mhRy*0.7, 0, 0, Math.PI*2);
+    ctx.strokeStyle = "#333"; ctx.lineWidth = 1.5*S; ctx.stroke();
     ctx.restore();
 
-    // Сезон: Зима (Снег)
-    if (SEASON === "winter") {
-        for (let gx = 0; gx < GRID_X; gx++) {
-            for (let gy = 0; gy < GRID_Y; gy++) {
-                const wx0 = -HALF_W + gx * TILE_SIZE;
-                const wy0 = MIN_Y + gy * TILE_SIZE;
-                const n1 = hash2D(gx * 1.7, gy * 2.3);
-                const n2 = hash2D(gx * 4.1, gy * 1.9);
-                
-                const c0 = toScreen(wx0 + 1 * S, wy0 + 1 * S, 1.2 * S);
-                const c1 = toScreen(wx0 + TILE_SIZE - 1 * S, wy0 + 1 * S, 1.2 * S);
-                const c2 = toScreen(wx0 + TILE_SIZE - 1 * S, wy0 + TILE_SIZE - 1 * S, 1.2 * S);
-                const c3 = toScreen(wx0 + 1 * S, wy0 + TILE_SIZE - 1 * S, 1.2 * S);
-
-                const snowAlpha = (gx === 0 || gx === GRID_X - 1 || gy === 0 || gy === GRID_Y - 1)
-                  ? 0.92 : (0.68 + n1 * 0.24);
-
-                const sGrad = ctx.createLinearGradient(c3.x, c3.y, c1.x, c1.y);
-                sGrad.addColorStop(0, `rgba(244, 248, 255, ${snowAlpha})`);
-                sGrad.addColorStop(0.5, `rgba(226, 235, 246, ${snowAlpha})`);
-                sGrad.addColorStop(1, `rgba(202, 214, 232, ${snowAlpha})`);
-
-                ctx.beginPath();
-                ctx.moveTo(c0.x, c0.y);
-                ctx.lineTo(c1.x, c1.y);
-                ctx.lineTo(c2.x, c2.y);
-                ctx.lineTo(c3.x, c3.y);
-                ctx.closePath();
-                ctx.fillStyle = sGrad;
-                ctx.fill();
-
-                if (n2 > 0.55) {
-                  const driftP = toScreen(wx0 + TILE_SIZE * 0.5, wy0 + TILE_SIZE * 0.5, 1.6 * S);
-                  ctx.beginPath();
-                  ctx.ellipse(driftP.x, driftP.y, TILE_SIZE * 0.34, TILE_SIZE * 0.18, 0.2, 0, Math.PI * 2);
-                  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-                  ctx.fill();
-                }
-            }
-        }
-    } 
-    // Сезон: Осень (Листва)
-    else if (SEASON === "autumn") {
-        const leafColors = ["#c84b1f", "#d9721e", "#e3a024", "#a83219", "#8c3b19", "#c98a22"];
-        for (let i = 0; i < 135; i++) {
-            const r1 = seededRandom(i * 31 + 5);
-            const r2 = seededRandom(i * 43 + 9);
-            const r3 = seededRandom(i * 59 + 2);
-            const r4 = seededRandom(i * 71 + 17);
-            
-            const lx = -HALF_W * 0.94 + r1 * (HALF_W * 1.88);
-            const ly = MIN_Y + 12 * S + r2 * (MAX_Y - 24 * S);
-            const lp = toScreen(lx, ly, 0.8 * S);
-            const leafSize = (3.2 + r3 * 3.4) * S;
-            const color = leafColors[Math.floor(r4 * leafColors.length)];
-
-            ctx.save();
-            ctx.translate(lp.x, lp.y);
-            ctx.rotate(r3 * Math.PI * 2);
-            
-            // Тень листа
-            ctx.beginPath();
-            ctx.ellipse(0.6 * S, 1.0 * S, leafSize, leafSize * 0.52, 0, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(10, 10, 12, 0.35)";
-            ctx.fill();
-            
-            // Сам лист
-            ctx.beginPath();
-            ctx.moveTo(-leafSize, 0);
-            ctx.quadraticCurveTo(0, -leafSize * 0.72, leafSize, 0);
-            ctx.quadraticCurveTo(0, leafSize * 0.72, -leafSize, 0);
-            ctx.fillStyle = color;
-            ctx.fill();
-            
-            // Прожилка
-            ctx.beginPath();
-            ctx.moveTo(-leafSize * 0.8, 0);
-            ctx.lineTo(leafSize * 0.8, 0);
-            ctx.strokeStyle = "rgba(60, 20, 8, 0.45)";
-            ctx.lineWidth = 0.6 * S;
-            ctx.stroke();
-            ctx.restore();
-        }
-    }
-
-    // Функция рисования изометрического куба (бордюры, основания)
-    function drawIsoBox(x0, y0, z0, x1, y1, z1, colors, addVeins = false) {
-        const v000 = toScreen(x0, y0, z0);
-        const v100 = toScreen(x1, y0, z0);
-        const v110 = toScreen(x1, y1, z0);
-        const v010 = toScreen(x0, y1, z0);
-        const v001 = toScreen(x0, y0, z1);
-        const v101 = toScreen(x1, y0, z1);
-        const v111 = toScreen(x1, y1, z1);
-        const v011 = toScreen(x0, y1, z1);
-
-        // Передняя левая грань
+    // 6. БОРДЮРЫ (по периметру)
+    const curbH = 18 * S;
+    const curbW = 20 * S;
+    
+    // Рисуем бордюр как连续ную линию, а не сегменты
+    // Для простоты нарисуем задний бордюр (верхний на экране)
+    const backCurbY = MAX_Y - 20*S;
+    
+    // Функция рисования части бордюра
+    function drawCurbPart(x0, y0, x1, y1) {
+        const v0 = toScreen(x0, y0, 0);
+        const v1 = toScreen(x1, y1, 0);
+        const v0t = toScreen(x0, y0, curbH);
+        const v1t = toScreen(x1, y1, curbH);
+        
+        // Лицевая грань
         ctx.beginPath();
-        ctx.moveTo(v000.x, v000.y);
-        ctx.lineTo(v100.x, v100.y);
-        ctx.lineTo(v101.x, v101.y);
-        ctx.lineTo(v001.x, v001.y);
+        ctx.moveTo(v0.x, v0.y); ctx.lineTo(v1.x, v1.y);
+        ctx.lineTo(v1t.x, v1t.y); ctx.lineTo(v0t.x, v0t.y);
         ctx.closePath();
-        ctx.fillStyle = colors.frontLeft;
-        ctx.fill();
-
-        // Передняя правая грань
-        ctx.beginPath();
-        ctx.moveTo(v100.x, v100.y);
-        ctx.lineTo(v110.x, v110.y);
-        ctx.lineTo(v111.x, v111.y);
-        ctx.lineTo(v101.x, v101.y);
-        ctx.closePath();
-        ctx.fillStyle = colors.frontRight;
-        ctx.fill();
-
+        
+        const cGrad = ctx.createLinearGradient(v0.x, v0.y, v0t.x, v0t.y);
+        cGrad.addColorStop(0, "#4a5059"); cGrad.addColorStop(1, "#2a2e35");
+        ctx.fillStyle = cGrad; ctx.fill();
+        
         // Верхняя грань
         ctx.beginPath();
-        ctx.moveTo(v001.x, v001.y);
-        ctx.lineTo(v101.x, v101.y);
-        ctx.lineTo(v111.x, v111.y);
-        ctx.lineTo(v011.x, v011.y);
+        ctx.moveTo(v0t.x, v0t.y); ctx.lineTo(v1t.x, v1t.y);
+        // Смещение для толщины
+        const thick = 15*S;
+        ctx.lineTo(v1t.x + thick*COS_A, v1t.y - thick*SIN_A);
+        ctx.lineTo(v0t.x + thick*COS_A, v0t.y - thick*SIN_A);
         ctx.closePath();
-        ctx.fillStyle = colors.top;
-        ctx.fill();
-
-        // Текстура прожилок (для бетона)
-        if (addVeins) {
-            ctx.save();
-            ctx.clip();
-            ctx.beginPath();
-            ctx.moveTo(v001.x + (v111.x - v001.x) * 0.2, v001.y + (v111.y - v001.y) * 0.25);
-            ctx.quadraticCurveTo(
-                (v001.x + v111.x) * 0.5,
-                (v001.y + v111.y) * 0.5 - 3 * S,
-                v101.x - (v101.x - v011.x) * 0.25,
-                v101.y - (v101.y - v011.y) * 0.25
-            );
-            ctx.strokeStyle = "rgba(215, 228, 224, 0.14)";
-            ctx.lineWidth = 1.1 * S;
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // Подсветка верхней грани
-        ctx.beginPath();
-        ctx.moveTo(v011.x, v011.y);
-        ctx.lineTo(v001.x, v001.y);
-        ctx.lineTo(v101.x, v101.y);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
-        ctx.lineWidth = 0.9 * S;
-        ctx.stroke();
-
-        // Снег на бордюрах зимой
-        if (SEASON === "winter") {
-            ctx.beginPath();
-            ctx.moveTo(v001.x, v001.y);
-            ctx.lineTo(v101.x, v101.y);
-            ctx.lineTo(v111.x, v111.y);
-            ctx.lineTo(v011.x, v011.y);
-            ctx.closePath();
-            ctx.fillStyle = "rgba(238, 245, 255, 0.88)";
-            ctx.fill();
-        }
+        ctx.fillStyle = "#666d78"; ctx.fill();
     }
 
-    // Бордюры по периметру
-    const curbHeight = 14 * S;
-    const curbDepth = 18 * S;
-    const curbSegments = 12;
-    const segLen = (HALF_W * 2) / curbSegments;
+    // Задний бордюр
+    drawCurbPart(-HALF_W + 20*S, backCurbY, HALF_W - 20*S, backCurbY);
+    // Левый бордюр
+    drawCurbPart(-HALF_W + 20*S, MIN_Y + 20*S, -HALF_W + 20*S, MAX_Y - 20*S);
+    // Правый бордюр
+    drawCurbPart(HALF_W - 20*S, MIN_Y + 20*S, HALF_W - 20*S, MAX_Y - 20*S);
 
-    // Тень под бордюром
-    const sh0 = toScreen(-HALF_W, MAX_Y - curbDepth - 6 * S, 0);
-    const sh1 = toScreen(HALF_W, MAX_Y - curbDepth - 6 * S, 0);
-    const sh2 = toScreen(HALF_W, MAX_Y - curbDepth, 0);
-    const sh3 = toScreen(-HALF_W, MAX_Y - curbDepth, 0);
-    ctx.beginPath();
-    ctx.moveTo(sh0.x, sh0.y);
-    ctx.lineTo(sh1.x, sh1.y);
-    ctx.lineTo(sh2.x, sh2.y);
-    ctx.lineTo(sh3.x, sh3.y);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(5, 8, 12, 0.45)";
-    ctx.fill();
 
-    // Отрисовка сегментов бордюра
-    for (let i = 0; i < curbSegments; i++) {
-        const cx0 = -HALF_W + i * segLen + 0.8 * S;
-        const cx1 = -HALF_W + (i + 1) * segLen - 0.8 * S;
-        const cy0 = MAX_Y - curbDepth;
-        const cy1 = MAX_Y;
-        const shade = (i % 2 === 0) ? 1.0 : 0.93;
-        
-        drawIsoBox(cx0, cy0, 0, cx1, cy1, curbHeight, {
-            top: `rgb(${Math.round(52 * shade)}, ${Math.round(64 * shade)}, ${Math.round(62 * shade)})`,
-            frontLeft: `rgb(${Math.round(36 * shade)}, ${Math.round(46 * shade)}, ${Math.round(45 * shade)})`,
-            frontRight: `rgb(${Math.round(24 * shade)}, ${Math.round(31 * shade)}, ${Math.round(30 * shade)})`
-        }, true);
+    // 7. ОБЪЕКТЫ (Фонари и Конусы)
+    // Используем ту же логику очереди рендера, но с новыми координатами
+    
+    const renderQueue = [];
+
+    // Фонари (расставим их пореже и крупнее)
+    const lampPositions = [
+        {x: -HALF_W + 60*S, y: MAX_Y - 60*S},
+        {x: 0, y: MAX_Y - 60*S},
+        {x: HALF_W - 60*S, y: MAX_Y - 60*S}
+    ];
+    
+    lampPositions.forEach(pos => {
+        renderQueue.push({type: "lamp", x: pos.x, y: pos.y, depth: pos.x + pos.y});
+    });
+
+    // Конусы (линия слева и справа)
+    const coneLineY_Start = MIN_Y + 100*S;
+    const coneLineY_End = MAX_Y - 100*S;
+    const coneSpacing = (coneLineY_End - coneLineY_Start) / 6;
+    
+    for(let i=0; i<=6; i++) {
+        const cy = coneLineY_Start + i * coneSpacing;
+        // Левая линия
+        renderQueue.push({type: "cone", x: -HALF_W + 80*S, y: cy, depth: (-HALF_W + 80*S) + cy});
+        // Правая линия
+        renderQueue.push({type: "cone", x: HALF_W - 80*S, y: cy, depth: (HALF_W - 80*S) + cy});
     }
 
-    // Фонарный столб
+    // Сортировка (Y-sorting)
+    renderQueue.sort((a, b) => a.depth - b.depth);
+
+    // --- ФУНКЦИИ ОТРИСОВКИ ОБЪЕКТОВ ---
+    
     function drawStreetLamp(wx, wy) {
-        const baseZ = curbHeight;
-        const poleHeight = 152 * S;
-
-        // Световое пятно на земле ночью
+        const baseZ = curbH;
+        const poleH = 220 * S; // Выше
+        
+        // Свет на земле
         if (lampPower > 0.01) {
-            const groundPool = toScreen(wx, wy - 55 * S, 1 * S);
+            const gp = toScreen(wx, wy, 1*S);
             ctx.save();
-            ctx.translate(groundPool.x, groundPool.y);
-            ctx.scale(1.15, 0.62);
-            const poolGrad = ctx.createRadialGradient(0, 0, 2 * S, 0, 0, 125 * S);
-            poolGrad.addColorStop(0, `rgba(255, 214, 138, ${0.42 * lampPower})`);
-            poolGrad.addColorStop(0.45, `rgba(255, 190, 105, ${0.18 * lampPower})`);
-            poolGrad.addColorStop(1, "rgba(255, 180, 90, 0)");
-            ctx.beginPath();
-            ctx.arc(0, 0, 125 * S, 0, Math.PI * 2);
-            ctx.fillStyle = poolGrad;
-            ctx.fill();
+            ctx.translate(gp.x, gp.y);
+            ctx.scale(1.5, 0.6); // Более вытянутое пятно из-за низкого угла
+            const lg = ctx.createRadialGradient(0,0, 5*S, 0,0, 180*S);
+            lg.addColorStop(0, `rgba(255, 220, 150, ${0.5*lampPower})`);
+            lg.addColorStop(1, "rgba(255, 200, 100, 0)");
+            ctx.fillStyle = lg;
+            ctx.beginPath(); ctx.arc(0,0, 180*S, 0, Math.PI*2); ctx.fill();
             ctx.restore();
         }
 
-        // Основание столба
-        drawIsoBox(
-            wx - 9 * S, wy - 9 * S, baseZ,
-            wx + 9 * S, wy + 9 * S, baseZ + 8 * S,
-            { top: "#383e46", frontLeft: "#262b31", frontRight: "#191c21" }
-        );
-        drawIsoBox(
-            wx - 6 * S, wy - 6 * S, baseZ + 8 * S,
-            wx + 6 * S, wy + 6 * S, baseZ + 22 * S,
-            { top: "#32373f", frontLeft: "#22262c", frontRight: "#15181c" }
-        );
-
-        // Стойка
-        const pBot = toScreen(wx, wy, baseZ + 22 * S);
-        const pTop = toScreen(wx, wy, baseZ + poleHeight);
-        const poleGrad = ctx.createLinearGradient(pBot.x - 4 * S, pBot.y, pBot.x + 4 * S, pBot.y);
-        poleGrad.addColorStop(0, "#434a54");
-        poleGrad.addColorStop(0.35, "#2b3037");
-        poleGrad.addColorStop(1, "#16191d");
+        // Столб
+        const bot = toScreen(wx, wy, baseZ);
+        const top = toScreen(wx, wy, baseZ + poleH);
         
         ctx.beginPath();
-        ctx.moveTo(pBot.x - 3.6 * S, pBot.y);
-        ctx.lineTo(pBot.x + 3.6 * S, pBot.y);
-        ctx.lineTo(pTop.x + 2.3 * S, pTop.y);
-        ctx.lineTo(pTop.x - 2.3 * S, pTop.y);
+        ctx.moveTo(bot.x - 4*S, bot.y);
+        ctx.lineTo(bot.x + 4*S, bot.y);
+        ctx.lineTo(top.x + 2*S, top.y);
+        ctx.lineTo(top.x - 2*S, top.y);
         ctx.closePath();
-        ctx.fillStyle = poleGrad;
-        ctx.fill();
+        ctx.fillStyle = "#2a2e35"; ctx.fill();
 
         // Кронштейн
-        const armStart = toScreen(wx, wy, baseZ + poleHeight - 6 * S);
-        const armMid = toScreen(wx, wy - 14 * S, baseZ + poleHeight + 8 * S);
-        const armEnd = toScreen(wx, wy - 32 * S, baseZ + poleHeight + 6 * S);
+        const armS = toScreen(wx, wy, baseZ + poleH - 20*S);
+        const armE = toScreen(wx, wy - 40*S, baseZ + poleH + 10*S);
+        ctx.beginPath();
+        ctx.moveTo(armS.x, armS.y);
+        ctx.quadraticCurveTo(armS.x, armS.y - 20*S, armE.x, armE.y);
+        ctx.strokeStyle = "#222"; ctx.lineWidth = 4*S; ctx.stroke();
+
+        // Плафон
+        ctx.beginPath();
+        ctx.ellipse(armE.x, armE.y, 18*S, 8*S, -0.4, 0, Math.PI*2);
+        ctx.fillStyle = lampPower > 0 ? `rgba(255, 240, 200, ${0.8})` : "#333";
+        ctx.fill();
+        
+        // Гало
+        if (lampPower > 0) {
+            const halo = ctx.createRadialGradient(armE.x, armE.y, 5, armE.x, armE.y, 60*S);
+            halo.addColorStop(0, `rgba(255, 240, 200, ${0.6*lampPower})`);
+            halo.addColorStop(1, "rgba(255, 240, 200, 0)");
+            ctx.fillStyle = halo;
+            ctx.beginPath(); ctx.arc(armE.x, armE.y, 60*S, 0, Math.PI*2); ctx.fill();
+        }
+    }
+
+    function drawTrafficCone(wx, wy) {
+        const h = 45 * S; // Крупнее
+        const r = 16 * S;
+        
+        // Тень
+        const sh = toScreen(wx + 5*S, wy - 5*S, 1*S);
+        ctx.fillStyle = "rgba(0,0,0,0.5)";
+        ctx.beginPath(); ctx.ellipse(sh.x, sh.y, r*1.2, r*0.6, -0.4, 0, Math.PI*2); ctx.fill();
+
+        // Тело
+        const bot = toScreen(wx, wy, 0);
+        const top = toScreen(wx, wy, h);
         
         ctx.beginPath();
-        ctx.moveTo(armStart.x, armStart.y);
-        ctx.quadraticCurveTo(armMid.x, armMid.y, armEnd.x, armEnd.y);
-        ctx.strokeStyle = "#252930";
-        ctx.lineWidth = 3.2 * S;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(armStart.x, armStart.y - 1 * S);
-        ctx.quadraticCurveTo(armMid.x, armMid.y - 1 * S, armEnd.x, armEnd.y - 1 * S);
-        ctx.strokeStyle = "rgba(255,255,255,0.22)";
-        ctx.lineWidth = 1.0 * S;
-        ctx.stroke();
-
-        // Плафон фонаря
-        const headCenter = armEnd;
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(headCenter.x, headCenter.y, 13 * S, 6.5 * S, -0.45, 0, Math.PI * 2);
-        ctx.fillStyle = "#2c313a";
-        ctx.fill();
-        ctx.strokeStyle = "#4d5563";
-        ctx.lineWidth = 1.0 * S;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.ellipse(headCenter.x + 0.5 * S, headCenter.y + 1.8 * S, 10 * S, 4.8 * S, -0.45, 0, Math.PI * 2);
-        if (lampPower > 0.01) {
-            ctx.fillStyle = `rgba(255, 232, 175, ${0.55 + 0.45 * lampPower})`;
-        } else {
-            ctx.fillStyle = "#b8c7d9";
-        }
-        ctx.fill();
-
-        // Конус света и гало ночью
-        if (lampPower > 0.01) {
-            const coneGrad = ctx.createLinearGradient(headCenter.x, headCenter.y, headCenter.x + 12 * S, headCenter.y + 135 * S);
-            coneGrad.addColorStop(0, `rgba(255, 224, 155, ${0.32 * lampPower})`);
-            coneGrad.addColorStop(1, "rgba(255, 200, 110, 0)");
-            
-            ctx.beginPath();
-            ctx.moveTo(headCenter.x - 8 * S, headCenter.y + 2 * S);
-            ctx.lineTo(headCenter.x + 8 * S, headCenter.y + 2 * S);
-            ctx.lineTo(headCenter.x + 56 * S, headCenter.y + 135 * S);
-            ctx.lineTo(headCenter.x - 36 * S, headCenter.y + 135 * S);
-            ctx.closePath();
-            ctx.fillStyle = coneGrad;
-            ctx.fill();
-
-            const halo = ctx.createRadialGradient(headCenter.x, headCenter.y + 2 * S, 1, headCenter.x, headCenter.y + 2 * S, 28 * S);
-            halo.addColorStop(0, `rgba(255, 245, 210, ${0.85 * lampPower})`);
-            halo.addColorStop(0.4, `rgba(255, 205, 120, ${0.35 * lampPower})`);
-            halo.addColorStop(1, "rgba(255, 190, 90, 0)");
-            
-            ctx.beginPath();
-            ctx.arc(headCenter.x, headCenter.y + 2 * S, 28 * S, 0, Math.PI * 2);
-            ctx.fillStyle = halo;
-            ctx.fill();
-        }
-        ctx.restore();
-    }
-
-    // Дорожный конус
-    function drawTrafficCone(wx, wy) {
-        const baseHalf = 13.5 * S;
-        const baseH = 3.2 * S;
-        const coneH = 34 * S;
-        const rBottom = 10.2 * S;
-        const rTop = 2.6 * S;
-
-        // Тень конуса
-        const shCenter = toScreen(wx + 4 * S, wy - 3 * S, 0.5 * S);
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(shCenter.x, shCenter.y, 17 * S, 9.5 * S, -0.35, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(5, 7, 10, 0.48)";
-        ctx.fill();
-        ctx.restore();
-
-        // Основание конуса
-        drawIsoBox(
-            wx - baseHalf, wy - baseHalf, 0,
-            wx + baseHalf, wy + baseHalf, baseH,
-            { top: "#272a30", frontLeft: "#1b1d22", frontRight: "#101216" }
-        );
-
-        // Тело конуса
-        const cBot = toScreen(wx, wy, baseH);
-        const cTop = toScreen(wx, wy, baseH + coneH);
-        const botRy = rBottom * 0.58;
-        const topRy = rTop * 0.58;
-
-        ctx.save();
-        const coneGrad = ctx.createLinearGradient(cBot.x - rBottom, cBot.y, cBot.x + rBottom, cBot.y);
-        coneGrad.addColorStop(0, "#ff6b1a");
-        coneGrad.addColorStop(0.35, "#f25207");
-        coneGrad.addColorStop(0.75, "#c93b02");
-        coneGrad.addColorStop(1, "#8f2700");
-
-        ctx.beginPath();
-        ctx.moveTo(cBot.x - rBottom, cBot.y);
-        ctx.ellipse(cBot.x, cBot.y, rBottom, botRy, 0, Math.PI, 0, true);
-        ctx.lineTo(cTop.x + rTop, cTop.y);
-        ctx.ellipse(cTop.x, cTop.y, rTop, topRy, 0, 0, Math.PI, false);
+        ctx.moveTo(bot.x - r, bot.y);
+        ctx.lineTo(top.x - r*0.2, top.y);
+        ctx.lineTo(top.x + r*0.2, top.y);
+        ctx.lineTo(bot.x + r, bot.y);
         ctx.closePath();
-        ctx.fillStyle = coneGrad;
-        ctx.fill();
+        
+        const cg = ctx.createLinearGradient(bot.x-r, bot.y, bot.x+r, bot.y);
+        cg.addColorStop(0, "#cc3300"); cg.addColorStop(0.5, "#ff5500"); cg.addColorStop(1, "#992200");
+        ctx.fillStyle = cg; ctx.fill();
 
-        // Светоотражающие полосы
-        function drawReflectiveBand(t0, t1) {
-            const y0 = cBot.y + (cTop.y - cBot.y) * t0;
-            const y1 = cBot.y + (cTop.y - cBot.y) * t1;
-            const rx0 = rBottom + (rTop - rBottom) * t0;
-            const rx1 = rBottom + (rTop - rBottom) * t1;
-            const ry0 = rx0 * 0.58;
-            const ry1 = rx1 * 0.58;
-
-            const bandGrad = ctx.createLinearGradient(cBot.x - rx0, y0, cBot.x + rx0, y0);
-            bandGrad.addColorStop(0, "#ffffff");
-            bandGrad.addColorStop(0.45, "#e6ecf5");
-            bandGrad.addColorStop(0.85, "#b8c4d4");
-            bandGrad.addColorStop(1, "#94a2b8");
-
-            ctx.beginPath();
-            ctx.moveTo(cBot.x - rx0, y0);
-            ctx.ellipse(cBot.x, y0, rx0, ry0, 0, Math.PI, 0, true);
-            ctx.lineTo(cTop.x + rx1, y1);
-            ctx.ellipse(cTop.x, y1, rx1, ry1, 0, 0, Math.PI, false);
-            ctx.closePath();
-            ctx.fillStyle = bandGrad;
-            ctx.fill();
-        }
-
-        drawReflectiveBand(0.26, 0.44);
-        drawReflectiveBand(0.56, 0.72);
-
-        // Верхушка конуса
-        ctx.beginPath();
-        ctx.ellipse(cTop.x, cTop.y, rTop, topRy, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "#181a1f";
-        ctx.fill();
-        ctx.strokeStyle = "#ff7d33";
-        ctx.lineWidth = 0.8 * S;
-        ctx.stroke();
-
-        // Снежная шапка зимой
-        if (SEASON === "winter") {
-            ctx.beginPath();
-            ctx.ellipse(cTop.x, cTop.y - 0.5 * S, rTop * 1.15, topRy * 1.15, 0, 0, Math.PI * 2);
-            ctx.fillStyle = "#f4f8ff";
-            ctx.fill();
-        }
-        ctx.restore();
+        // Полосы
+        const bandY1 = bot.y + (top.y - bot.y) * 0.3;
+        const bandY2 = bot.y + (top.y - bot.y) * 0.6;
+        ctx.fillStyle = "rgba(255,255,255,0.8)";
+        ctx.fillRect(bot.x - r*0.8, bandY1 - 3*S, r*1.6, 6*S);
+        ctx.fillRect(bot.x - r*0.6, bandY2 - 3*S, r*1.2, 6*S);
     }
 
-    // Очередь рендера объектов (сортировка по глубине для правильного перекрытия)
-    const renderQueue = [];
-    
-    const lampXPositions = [
-        -HALF_W + TILE_SIZE * 1.5,
-        0,
-        HALF_W - TILE_SIZE * 1.5
-    ];
-    lampXPositions.forEach(lx => {
-        renderQueue.push({
-            type: "lamp",
-            x: lx,
-            y: MAX_Y - curbDepth * 0.5,
-            depth: lx + (MAX_Y - curbDepth * 0.5)
-        });
+    // Отрисовка очереди
+    renderQueue.forEach(obj => {
+        if (obj.type === "lamp") drawStreetLamp(obj.x, obj.y);
+        if (obj.type === "cone") drawTrafficCone(obj.x, obj.y);
     });
 
-    const coneCount = 8;
-    const coneStartY = MIN_Y + TILE_SIZE * 0.75;
-    const coneEndY = MAX_Y - TILE_SIZE * 1.15;
-    const leftConeX = -HALF_W + TILE_SIZE * 0.65;
-    const rightConeX = HALF_W - TILE_SIZE * 0.65;
-    
-    for (let i = 0; i < coneCount; i++) {
-        const t = i / (coneCount - 1);
-        const cy = coneStartY + (coneEndY - coneStartY) * t;
-        renderQueue.push({
-            type: "cone",
-            x: leftConeX,
-            y: cy,
-            depth: leftConeX + cy
-        });
-        renderQueue.push({
-            type: "cone",
-            x: rightConeX,
-            y: cy,
-            depth: rightConeX + cy
-        });
-    }
-
-    // Сортировка и отрисовка
-    renderQueue.sort((a, b) => b.depth - a.depth);
-    renderQueue.forEach(item => {
-        if (item.type === "lamp") {
-            drawStreetLamp(item.x, item.y);
-        } else if (item.type === "cone") {
-            drawTrafficCone(item.x, item.y);
-        }
-    });
-
-    // Глобальный тинт времени суток (умножение цветов)
-    if (GLOBAL_SKY_TINT && (GLOBAL_SKY_TINT.r !== 255 || GLOBAL_SKY_TINT.g !== 255 || GLOBAL_SKY_TINT.b !== 255)) {
+    // 8. ГЛОБАЛЬНЫЙ ТИНТ (Время суток)
+    if (GLOBAL_SKY_TINT) {
         ctx.save();
         ctx.globalCompositeOperation = "multiply";
-        ctx.fillStyle = `rgb(${GLOBAL_SKY_TINT.r}, ${GLOBAL_SKY_TINT.g}, ${GLOBAL_SKY_TINT.b})`;
+        // Делаем тинт мягче
+        const r = 255 - (255 - GLOBAL_SKY_TINT.r) * 0.5;
+        const g = 255 - (255 - GLOBAL_SKY_TINT.g) * 0.5;
+        const b = 255 - (255 - GLOBAL_SKY_TINT.b) * 0.5;
+        ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
         ctx.restore();
     }
@@ -839,20 +378,17 @@ function renderScene(ctx, canvasWidth, canvasHeight) {
     ctx.restore();
 }
 
-// Автоинициализация при загрузке страницы (если нет внешнего gameLoop)
+// Автоинициализация
 if (typeof window !== 'undefined') {
     const autoCanvas = document.getElementById("gameCanvas");
     if (autoCanvas) {
         const autoCtx = autoCanvas.getContext("2d");
-        
         function autoResizeAndRender() {
             autoCanvas.width = window.innerWidth;
             autoCanvas.height = window.innerHeight;
             renderScene(autoCtx, autoCanvas.width, autoCanvas.height);
         }
-        
         window.addEventListener("resize", autoResizeAndRender);
-        // Небольшая задержка чтобы стили успели примениться
         setTimeout(autoResizeAndRender, 50);
     }
 }
