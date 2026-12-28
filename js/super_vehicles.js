@@ -1,8 +1,24 @@
 (function () {
   'use strict';
 
+  function getViewportSize() {
+    const w = window.innerWidth || (window.VL && window.VL.canvas ? window.VL.canvas.width : 1280);
+    const h = window.innerHeight || (window.VL && window.VL.canvas ? window.VL.canvas.height : 720);
+    if (window.VL) window.VL.viewport = { width: w, height: h };
+    return { width: w, height: h };
+  }
+  getViewportSize();
+  window.addEventListener('resize', getViewportSize);
+
   VL.registerModule('super_vehicles', function (VL) {
-    // Обновляем автопарк Правительства на премиальные детализированные модели
+    getViewportSize();
+
+    // Убираем упрощённый слой отрисовки машин из fraction_panel.js, чтобы работал только наш детализированный рендер
+    if (Array.isArray(VL.layers)) {
+      VL.layers = VL.layers.filter(layer => layer.priority !== 44);
+    }
+
+    // Премиальный автопарк Правительства
     if (VL.fractionDB && VL.fractionDB.gov) {
       VL.fractionDB.gov.vehicles = [
         { id: 'gov_camry',   name: 'Toyota Camry V70 Правительство', bodyType: 'sedan', minRank: 1, color: '#0f172a', stripe: '#fbbf24', plate: 'А105АА 25', beacon: 'blue' },
@@ -21,23 +37,120 @@
       return 'sedan';
     }
 
-    // При спавне машины через курсор добавляем направление, скорость, угол и госномер 25 RUS
-    const origStartPlace = VL.startVehicleCursorPlacement;
-    if (typeof origStartPlace === 'function') {
-      VL.startVehicleCursorPlacement = function (vehCfg) {
-        const enriched = Object.assign({
+    // Безопасные границы проезжей части (от дальнего края у горизонта до барьера-забора набережной перед морем)
+    function getRoadBounds() {
+      const w = VL.world || {};
+      return {
+        minX: (w.minX !== undefined) ? w.minX + 90 : -2400,
+        maxX: (w.maxX !== undefined) ? w.maxX - 90 : 2400,
+        minY: (w.roadTopY !== undefined) ? w.roadTopY + 18 : -205,
+        maxY: (w.barrierY !== undefined) ? w.barrierY - 26 : 165
+      };
+    }
+
+    function clampVehicleToRoad(v) {
+      if (!v) return;
+      const b = getRoadBounds();
+      if (v.y < b.minY) {
+        v.y = b.minY;
+        if (v.vy < 0) v.vy = 0;
+      }
+      if (v.y > b.maxY) {
+        v.y = b.maxY;
+        if (v.vy > 0) v.vy = -v.vy * 0.22; // Жёсткий упор в барьер-забор набережной (не едет в море)
+      }
+      if (v.x < b.minX) {
+        v.x = b.minX;
+        if (v.vx < 0) v.vx = 0;
+      }
+      if (v.x > b.maxX) {
+        v.x = b.maxX;
+        if (v.vx > 0) v.vx = 0;
+      }
+    }
+
+    function screenToClampedRoadWorld(clientX, clientY) {
+      const vp = getViewportSize();
+      const zoom = (VL.camera && VL.camera.zoom) || 1;
+      const camX = (VL.camera && VL.camera.x) || 0;
+      const camY = (VL.camera && VL.camera.y) || 0;
+      const b = getRoadBounds();
+
+      const rawX = camX + (clientX - vp.width * 0.5) / zoom;
+      const rawY = camY + (clientY - vp.height * 0.5) / zoom;
+      return {
+        x: Math.max(b.minX, Math.min(b.maxX, rawX)),
+        y: Math.max(b.minY, Math.min(b.maxY, rawY))
+      };
+    }
+    VL.startVehicleCursorPlacement = function (vehCfg) {
+      if (!vehCfg) return;
+      VL.vehiclePlacement = {
+        active: true,
+        vehConfig: Object.assign({
           bodyType: detectBodyType(vehCfg),
           plate: vehCfg.plate || `В${100 + Math.floor(Math.random() * 899)}ОР 25`,
           beacon: vehCfg.beacon || 'blue_red'
-        }, vehCfg);
-        origStartPlace(enriched);
+        }, vehCfg),
+        mouseX: getViewportSize().width * 0.5,
+        mouseY: getViewportSize().height * 0.5
       };
-    }
+      if (typeof VL.addChatMessage === 'function') {
+        VL.addChatMessage(`[Автопарк] Наведите курсор на дорогу и нажмите ЛКМ, чтобы поставить «${vehCfg.name}» (ПКМ — отмена).`, '#38bdf8');
+      }
+    };
+
+    window.addEventListener('pointermove', (e) => {
+      if (!VL.vehiclePlacement || !VL.vehiclePlacement.active) return;
+      VL.vehiclePlacement.mouseX = e.clientX;
+      VL.vehiclePlacement.mouseY = e.clientY;
+    }, true);
+
+    window.addEventListener('pointerdown', (e) => {
+      if (!VL.vehiclePlacement || !VL.vehiclePlacement.active) return;
+      if (e.button === 2) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        VL.vehiclePlacement.active = false;
+        VL.vehiclePlacement.vehConfig = null;
+        return;
+      }
+      if (e.button === 0) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const cfg = VL.vehiclePlacement.vehConfig;
+        VL.vehiclePlacement.active = false;
+        VL.vehiclePlacement.vehConfig = null;
+
+        const pos = screenToClampedRoadWorld(e.clientX, e.clientY);
+        VL.fractionVehicles = VL.fractionVehicles || [];
+        VL.fractionVehicles.push({
+          id: cfg.id,
+          name: cfg.name,
+          bodyType: cfg.bodyType,
+          fractionId: VL.player.fraction ? VL.player.fraction.id : 'gov',
+          color: cfg.color,
+          stripe: cfg.stripe,
+          plate: cfg.plate,
+          beacon: cfg.beacon,
+          x: pos.x,
+          y: pos.y,
+          dir: 1,
+          vx: 0,
+          vy: 0,
+          wheelAngle: 0
+        });
+
+        if (typeof VL.addChatMessage === 'function') {
+          VL.addChatMessage(`[Автопарк] Автомобиль «${cfg.name}» [${cfg.plate}] доставлен на дорогу [F — сесть за руль].`, '#4ade80');
+        }
+      }
+    }, true);
     function drawSuperDetailedCar(c, v, isGhost = false) {
       const scr = VL.worldToScreen(v.x, v.y, 0);
       const s = scr.scale * 1.18;
       const bodyType = detectBodyType(v);
-      const dir = v.dir || 1; // 1 = вправо, -1 = влево
+      const dir = v.dir || 1;
       const isSuv = bodyType === 'suv';
       const isVan = bodyType === 'van';
       const isLimo = bodyType === 'limo';
@@ -52,7 +165,7 @@
       c.scale(s * dir, s);
       if (isGhost) c.globalAlpha = 0.65;
 
-      // 1. Реалистичная мягкая тень на асфальте под днищем и колёсами
+      // 1. Тень на асфальте
       const shGrad = c.createRadialGradient(0, 6, 12, 0, 6, halfL + 16);
       shGrad.addColorStop(0, 'rgba(3, 6, 12, 0.78)');
       shGrad.addColorStop(0.7, 'rgba(3, 6, 12, 0.42)');
@@ -62,10 +175,10 @@
       c.ellipse(0, 7, halfL + 14, 24, 0, 0, Math.PI * 2);
       c.fill();
 
-      // 2. Световой конус LED-фар на асфальте (если машина не призрак)
+      // 2. Световой конус LED-фар
       if (!isGhost) {
         const beamGrad = c.createLinearGradient(halfL - 4, 0, halfL + 95, 0);
-        beamGrad.addColorStop(0, 'rgba(224, 242, 254, 0.36)');
+        beamGrad.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
         beamGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
         c.fillStyle = beamGrad;
         c.beginPath();
@@ -77,12 +190,11 @@
         c.fill();
       }
 
-      // 3. Колёсные арки и нижний обвес
       const wheelFrontX = halfL - 28;
       const wheelRearX = -halfL + 28;
       const wheelR = isSuv || isVan ? 14.5 : 13;
 
-      // 4. Основной кузов с металлическим градиентом и рефлексом неба
+      // 3. Кузов с металлическим градиентом
       const baseCol = v.color || '#0f172a';
       const bodyGrad = c.createLinearGradient(0, -bodyH - roofH, 0, 4);
       bodyGrad.addColorStop(0, '#475569');
@@ -112,7 +224,6 @@
         c.lineTo(halfL - 3, -bodyH + 2);
         c.quadraticCurveTo(halfL + 2, -bodyH + 4, halfL, 2);
       } else {
-        // Представительский седан / лимузин (Aurus / Camry / Maybach)
         c.moveTo(-halfL, 2);
         c.lineTo(-halfL + 4, -bodyH + 2);
         c.lineTo(-halfL + 18, -bodyH);
@@ -126,7 +237,7 @@
       c.fill();
       c.stroke();
 
-      // 5. Глянцевый блик по плечевой линии кузова
+      // Глянцевый блик кузова
       c.strokeStyle = 'rgba(255, 255, 255, 0.28)';
       c.lineWidth = 1.2;
       c.beginPath();
@@ -134,13 +245,12 @@
       c.lineTo(halfL - 8, -bodyH + 4);
       c.stroke();
 
-      // 6. Ведомственная полоса / ливрея по борту (если задана)
       if (v.stripe) {
         c.fillStyle = v.stripe;
         c.fillRect(-halfL + 6, -11, len - 12, 3.8);
       }
 
-      // 7. Тонированные стёкла салона с градиентным отражением неба и стойками дверей
+      // Тонированное остекление
       const glassGrad = c.createLinearGradient(0, -bodyH - roofH, 0, -bodyH);
       glassGrad.addColorStop(0, '#1e293b');
       glassGrad.addColorStop(0.5, '#090d16');
@@ -168,14 +278,14 @@
       c.fill();
       c.stroke();
 
-      // Центральная стойка двери (B-pillar) и хромированные дверные ручки
+      // Стойка двери и хромированные ручки
       c.fillStyle = '#05080f';
       c.fillRect(-2, -bodyH - roofH + 3, 4, roofH - 3);
       c.fillStyle = '#e2e8f0';
       c.fillRect(-16, -bodyH + 7, 7, 1.8);
       c.fillRect(14, -bodyH + 7, 7, 1.8);
 
-      // Боковое зеркало заднего вида
+      // Боковое зеркало
       c.fillStyle = baseCol;
       c.strokeStyle = '#475569';
       c.lineWidth = 0.8;
@@ -183,7 +293,7 @@
       c.roundRect(halfL - 34, -bodyH - 3, 7, 5, 2);
       c.fill(); c.stroke();
 
-      // 8. Передняя линзованная LED-фара и хромированная решётка радиатора
+      // Линзованная LED-фара и хромированная решётка радиатора
       c.fillStyle = '#e0f2fe';
       c.shadowColor = '#38bdf8';
       c.shadowBlur = 10;
@@ -192,11 +302,10 @@
       c.fill();
       c.shadowBlur = 0;
 
-      // Хромированная решётка радиатора
       c.fillStyle = '#cbd5e1';
       c.fillRect(halfL - 2.5, -bodyH + 11, 2.5, 9);
 
-      // 9. Задний светодиодный фонарь (красный неон)
+      // Задний LED-фонарь
       c.fillStyle = '#ef4444';
       c.shadowColor = '#ef4444';
       c.shadowBlur = 8;
@@ -205,38 +314,25 @@
       c.fill();
       c.shadowBlur = 0;
 
-      // 10. Колёсные арки и детализированные многоспицевые литые диски с тормозными суппортами
+      // Колёса с литыми дисками и тормозными суппортами
       const drawDetailedWheel = (wx) => {
-        // Тёмная ниша арки
         c.fillStyle = '#03050a';
-        c.beginPath();
-        c.arc(wx, 4, wheelR + 2.5, Math.PI, Math.PI * 2);
-        c.fill();
+        c.beginPath(); c.arc(wx, 4, wheelR + 2.5, Math.PI, Math.PI * 2); c.fill();
 
-        // Покрышка
         c.fillStyle = '#0f172a';
         c.strokeStyle = '#020617';
         c.lineWidth = 1.5;
-        c.beginPath();
-        c.arc(wx, 5, wheelR, 0, Math.PI * 2);
-        c.fill(); c.stroke();
+        c.beginPath(); c.arc(wx, 5, wheelR, 0, Math.PI * 2); c.fill(); c.stroke();
 
-        // Литой диск
         const rimR = wheelR * 0.64;
         c.fillStyle = '#cbd5e1';
-        c.beginPath();
-        c.arc(wx, 5, rimR, 0, Math.PI * 2);
-        c.fill();
+        c.beginPath(); c.arc(wx, 5, rimR, 0, Math.PI * 2); c.fill();
 
-        // Тормозной диск и красный/золотой суппорт внутри
         c.fillStyle = '#475569';
-        c.beginPath();
-        c.arc(wx, 5, rimR * 0.72, 0, Math.PI * 2);
-        c.fill();
+        c.beginPath(); c.arc(wx, 5, rimR * 0.72, 0, Math.PI * 2); c.fill();
         c.fillStyle = '#dc2626';
         c.fillRect(wx + 1, 1, 3.5, 4);
 
-        // Спицы диска (вращаются при движении)
         const rot = v.wheelAngle || 0;
         c.strokeStyle = '#f8fafc';
         c.lineWidth = 1.4;
@@ -247,17 +343,14 @@
           c.lineTo(wx + Math.cos(a) * rimR * 0.92, 5 + Math.sin(a) * rimR * 0.92);
           c.stroke();
         }
-        // Центральный колпачок
         c.fillStyle = '#0f172a';
-        c.beginPath();
-        c.arc(wx, 5, 2.2, 0, Math.PI * 2);
-        c.fill();
+        c.beginPath(); c.arc(wx, 5, 2.2, 0, Math.PI * 2); c.fill();
       };
 
       drawDetailedWheel(wheelRearX);
       drawDetailedWheel(wheelFrontX);
 
-      // 11. Проблесковый маячок на крыше с живым миганием
+      // Проблесковый маячок на крыше
       if (v.beacon) {
         const roofY = -bodyH - roofH;
         const pulse = Math.sin((VL.time ? VL.time.elapsed : 0) * 12) > 0;
@@ -277,7 +370,7 @@
         }
       }
 
-      // 12. Подпись модели и госномер 25 RUS над крышей (выравниваем текст без зеркалирования)
+      // Госномер 25 RUS над крышей
       c.save();
       c.scale(dir, 1);
       const topY = -bodyH - roofH - 14;
@@ -287,7 +380,6 @@
         c.textAlign = 'center';
         c.fillText(`ЛКМ: Поставить ${v.name}`, 0, topY);
       } else {
-        // Госномер РФ (25 RUS)
         const plateText = v.plate || 'А001АА 25';
         c.fillStyle = '#f8fafc';
         c.strokeStyle = '#0f172a';
@@ -307,29 +399,27 @@
     }
     VL.player.inVehicle = null;
 
-    // Посадка и выход из ближайшей заспавненной машины на клавишу F
     VL.on('input:keydown', (e) => {
       if (e.repeat) return;
       if (e.code === 'KeyF') {
         const p = VL.player;
         if (p.inVehicle) {
-          // Выход из машины
           const veh = p.inVehicle;
           veh.driver = null;
           p.inVehicle = null;
           p.x = veh.x;
-          p.y = veh.y + 32;
+          p.y = Math.min(getRoadBounds().maxY, veh.y + 30);
           if (typeof VL.addChatMessage === 'function') {
             VL.addChatMessage(`${p.name} вышел(ла) из автомобиля «${veh.name}».`, '#d8b4fe');
           }
           return;
         }
 
-        // Поиск ближайшей машины в радиусе 85 px
         let nearest = null;
-        let minDist = 85;
-        for (let i = 0; i < VL.fractionVehicles.length; i++) {
-          const v = VL.fractionVehicles[i];
+        let minDist = 90;
+        const list = VL.fractionVehicles || [];
+        for (let i = 0; i < list.length; i++) {
+          const v = list[i];
           const d = Math.hypot(v.x - p.x, v.y - p.y);
           if (d < minDist) {
             minDist = d;
@@ -348,62 +438,65 @@
       }
     });
 
-    // Физика вождения заспавненного автомобиля
     VL.on('update', (dt) => {
-      const p = VL.player;
-      const veh = p.inVehicle;
-      if (!veh) return;
+      const list = VL.fractionVehicles || [];
+      for (let i = 0; i < list.length; i++) {
+        const veh = list[i];
+        if (VL.player.inVehicle === veh) {
+          const accel = 580;
+          const maxSpeed = 520;
+          const brake = VL.input.jumpPressed ? 1150 : 280;
 
-      const accel = 580;
-      const maxSpeed = 520;
-      const brake = VL.input.jumpPressed ? 1100 : 280;
+          veh.vx = (veh.vx || 0) + VL.input.moveX * accel * dt;
+          veh.vy = (veh.vy || 0) + VL.input.moveY * accel * dt;
 
-      veh.vx = (veh.vx || 0) + VL.input.moveX * accel * dt;
-      veh.vy = (veh.vy || 0) + VL.input.moveY * accel * dt;
+          const speed = Math.hypot(veh.vx, veh.vy);
+          if (speed > 0) {
+            const drop = Math.min(speed, brake * dt);
+            veh.vx *= (speed - drop) / speed;
+            veh.vy *= (speed - drop) / speed;
+          }
 
-      // Сопротивление / торможение
-      const speed = Math.hypot(veh.vx, veh.vy);
-      if (speed > 0) {
-        const drop = Math.min(speed, brake * dt);
-        veh.vx *= (speed - drop) / speed;
-        veh.vy *= (speed - drop) / speed;
+          const newSpeed = Math.hypot(veh.vx, veh.vy);
+          if (newSpeed > maxSpeed) {
+            veh.vx = (veh.vx / newSpeed) * maxSpeed;
+            veh.vy = (veh.vy / newSpeed) * maxSpeed;
+          }
+
+          veh.x += veh.vx * dt;
+          veh.y += veh.vy * dt;
+          if (Math.abs(veh.vx) > 8) veh.dir = veh.vx >= 0 ? 1 : -1;
+          veh.wheelAngle = (veh.wheelAngle || 0) + (veh.vx * dt) * 0.08;
+        }
+
+        // Жёстко удерживаем каждую машину строго на проезжей части (не на небе и не в море)
+        clampVehicleToRoad(veh);
+
+        if (VL.player.inVehicle === veh) {
+          VL.player.x = veh.x;
+          VL.player.y = veh.y;
+          VL.player.z = 0;
+        }
       }
-
-      const newSpeed = Math.hypot(veh.vx, veh.vy);
-      if (newSpeed > maxSpeed) {
-        veh.vx = (veh.vx / newSpeed) * maxSpeed;
-        veh.vy = (veh.vy / newSpeed) * maxSpeed;
-      }
-
-      veh.x += veh.vx * dt;
-      veh.y += veh.vy * dt;
-      if (Math.abs(veh.vx) > 8) veh.dir = veh.vx >= 0 ? 1 : -1;
-      veh.wheelAngle = (veh.wheelAngle || 0) + (veh.vx * dt) * 0.08;
-
-      // Синхронизируем позицию игрока с машиной
-      p.x = veh.x;
-      p.y = veh.y;
-      p.z = 0;
     });
 
-    // Скрываем пешего персонажа, когда он сидит за рулём автомобиля
     const origDrawCharVeh = VL.drawCharacter;
     VL.drawCharacter = function (c, p) {
       if (p && p.inVehicle) return;
       if (typeof origDrawCharVeh === 'function') origDrawCharVeh(c, p);
     };
-    // Отрисовываем все заспавненные машины и голограмму выбора места курсором новым супердетализированным рендером
+
     VL.registerLayer('entities', (c) => {
-      if (!Array.isArray(VL.fractionVehicles)) return;
-      for (let i = 0; i < VL.fractionVehicles.length; i++) {
-        drawSuperDetailedCar(c, VL.fractionVehicles[i], false);
+      const list = VL.fractionVehicles || [];
+      // Сортировка по глубине Y, чтобы дальние машины уходили в перспективу
+      const sorted = [...list].sort((a, b) => a.y - b.y);
+      for (let i = 0; i < sorted.length; i++) {
+        drawSuperDetailedCar(c, sorted[i], false);
       }
 
       if (VL.vehiclePlacement && VL.vehiclePlacement.active && VL.vehiclePlacement.vehConfig) {
-        const scale = VL.camera.zoom || 1;
-        const wx = VL.camera.x + (VL.vehiclePlacement.mouseX - VL.viewport.width * 0.5) / scale;
-        const wy = VL.camera.y + (VL.vehiclePlacement.mouseY - VL.viewport.height * 0.5) / scale;
-        const ghostVeh = Object.assign({}, VL.vehiclePlacement.vehConfig, { x: wx, y: wy, dir: 1 });
+        const pos = screenToClampedRoadWorld(VL.vehiclePlacement.mouseX, VL.vehiclePlacement.mouseY);
+        const ghostVeh = Object.assign({}, VL.vehiclePlacement.vehConfig, { x: pos.x, y: pos.y, dir: 1 });
         drawSuperDetailedCar(c, ghostVeh, true);
       }
     }, 45);
