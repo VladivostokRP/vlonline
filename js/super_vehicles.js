@@ -13,12 +13,11 @@
   VL.registerModule('super_vehicles', function (VL) {
     getViewportSize();
 
-    // Убираем упрощённый слой отрисовки машин из fraction_panel.js, чтобы работал только наш детализированный рендер
+    // Убираем старый слой отрисовки авто из fraction_panel.js, чтобы работал только наш рендер
     if (Array.isArray(VL.layers)) {
       VL.layers = VL.layers.filter(layer => layer.priority !== 44);
     }
 
-    // Премиальный автопарк Правительства
     if (VL.fractionDB && VL.fractionDB.gov) {
       VL.fractionDB.gov.vehicles = [
         { id: 'gov_camry',   name: 'Toyota Camry V70 Правительство', bodyType: 'sedan', minRank: 1, color: '#0f172a', stripe: '#fbbf24', plate: 'А105АА 25', beacon: 'blue' },
@@ -37,28 +36,58 @@
       return 'sedan';
     }
 
-    // Безопасные границы проезжей части (от дальнего края у горизонта до барьера-забора набережной перед морем)
+    // Точный перевод экранных координат курсора (clientX, clientY) в мировые координаты (x, y)
+    // через саму функцию проекции VL.worldToScreen (итеративный поиск с точностью < 0.5 px)
+    function screenToWorldExact(clientX, clientY) {
+      let wx = VL.player ? VL.player.x : 0;
+      let wy = VL.player ? VL.player.y : 0;
+
+      if (typeof VL.worldToScreen === 'function') {
+        for (let iter = 0; iter < 8; iter++) {
+          const p0 = VL.worldToScreen(wx, wy, 0);
+          const px = VL.worldToScreen(wx + 10, wy, 0);
+          const py = VL.worldToScreen(wx, wy + 10, 0);
+
+          const dSx = (px.x - p0.x) / 10 || 1;
+          const dSy = (py.y - p0.y) / 10 || 1;
+
+          const errX = clientX - p0.x;
+          const errY = clientY - p0.y;
+
+          wx += errX / dSx;
+          wy += errY / dSy;
+          if (Math.abs(errX) < 0.5 && Math.abs(errY) < 0.5) break;
+        }
+      }
+      return { x: wx, y: wy };
+    }
+
+    // Границы проезжей части: от дальнего края дороги у сопок (minY) до забора набережной у моря (maxY)
     function getRoadBounds() {
       const w = VL.world || {};
-      return {
-        minX: (w.minX !== undefined) ? w.minX + 90 : -2400,
-        maxX: (w.maxX !== undefined) ? w.maxX - 90 : 2400,
-        minY: (w.roadTopY !== undefined) ? w.roadTopY + 18 : -205,
-        maxY: (w.barrierY !== undefined) ? w.barrierY - 26 : 165
-      };
+      const minY = (w.roadMinY !== undefined) ? w.roadMinY : ((w.minY !== undefined) ? w.minY + 12 : -115);
+      const maxY = (w.roadMaxY !== undefined) ? w.roadMaxY : ((w.maxY !== undefined) ? w.maxY - 12 : 115);
+      const minX = (w.minX !== undefined) ? w.minX + 80 : -2800;
+      const maxX = (w.maxX !== undefined) ? w.maxX - 80 : 2800;
+      return { minX, maxX, minY, maxY };
     }
 
     function clampVehicleToRoad(v) {
       if (!v) return;
       const b = getRoadBounds();
+
+      // Дальний край дороги у сопок (машина не выезжает на траву и не взлетает в небо)
       if (v.y < b.minY) {
         v.y = b.minY;
         if (v.vy < 0) v.vy = 0;
       }
+
+      // Передний забор-ограждение набережной перед морем (машина свободно едет по всей дороге, но не в море)
       if (v.y > b.maxY) {
         v.y = b.maxY;
-        if (v.vy > 0) v.vy = -v.vy * 0.22; // Жёсткий упор в барьер-забор набережной (не едет в море)
+        if (v.vy > 0) v.vy = -v.vy * 0.2;
       }
+
       if (v.x < b.minX) {
         v.x = b.minX;
         if (v.vx < 0) v.vx = 0;
@@ -69,22 +98,17 @@
       }
     }
 
-    function screenToClampedRoadWorld(clientX, clientY) {
-      const vp = getViewportSize();
-      const zoom = (VL.camera && VL.camera.zoom) || 1;
-      const camX = (VL.camera && VL.camera.x) || 0;
-      const camY = (VL.camera && VL.camera.y) || 0;
+    function getClampedRoadPosFromMouse(clientX, clientY) {
+      const raw = screenToWorldExact(clientX, clientY);
       const b = getRoadBounds();
-
-      const rawX = camX + (clientX - vp.width * 0.5) / zoom;
-      const rawY = camY + (clientY - vp.height * 0.5) / zoom;
       return {
-        x: Math.max(b.minX, Math.min(b.maxX, rawX)),
-        y: Math.max(b.minY, Math.min(b.maxY, rawY))
+        x: Math.max(b.minX, Math.min(b.maxX, raw.x)),
+        y: Math.max(b.minY, Math.min(b.maxY, raw.y))
       };
     }
     VL.startVehicleCursorPlacement = function (vehCfg) {
       if (!vehCfg) return;
+      const vp = getViewportSize();
       VL.vehiclePlacement = {
         active: true,
         vehConfig: Object.assign({
@@ -92,8 +116,8 @@
           plate: vehCfg.plate || `В${100 + Math.floor(Math.random() * 899)}ОР 25`,
           beacon: vehCfg.beacon || 'blue_red'
         }, vehCfg),
-        mouseX: getViewportSize().width * 0.5,
-        mouseY: getViewportSize().height * 0.5
+        mouseX: vp.width * 0.5,
+        mouseY: vp.height * 0.65
       };
       if (typeof VL.addChatMessage === 'function') {
         VL.addChatMessage(`[Автопарк] Наведите курсор на дорогу и нажмите ЛКМ, чтобы поставить «${vehCfg.name}» (ПКМ — отмена).`, '#38bdf8');
@@ -122,7 +146,7 @@
         VL.vehiclePlacement.active = false;
         VL.vehiclePlacement.vehConfig = null;
 
-        const pos = screenToClampedRoadWorld(e.clientX, e.clientY);
+        const pos = getClampedRoadPosFromMouse(e.clientX, e.clientY);
         VL.fractionVehicles = VL.fractionVehicles || [];
         VL.fractionVehicles.push({
           id: cfg.id,
@@ -408,7 +432,7 @@
           veh.driver = null;
           p.inVehicle = null;
           p.x = veh.x;
-          p.y = Math.min(getRoadBounds().maxY, veh.y + 30);
+          p.y = Math.min(getRoadBounds().maxY, veh.y + 28);
           if (typeof VL.addChatMessage === 'function') {
             VL.addChatMessage(`${p.name} вышел(ла) из автомобиля «${veh.name}».`, '#d8b4fe');
           }
@@ -416,7 +440,7 @@
         }
 
         let nearest = null;
-        let minDist = 90;
+        let minDist = 95;
         const list = VL.fractionVehicles || [];
         for (let i = 0; i < list.length; i++) {
           const v = list[i];
@@ -469,7 +493,6 @@
           veh.wheelAngle = (veh.wheelAngle || 0) + (veh.vx * dt) * 0.08;
         }
 
-        // Жёстко удерживаем каждую машину строго на проезжей части (не на небе и не в море)
         clampVehicleToRoad(veh);
 
         if (VL.player.inVehicle === veh) {
@@ -488,14 +511,13 @@
 
     VL.registerLayer('entities', (c) => {
       const list = VL.fractionVehicles || [];
-      // Сортировка по глубине Y, чтобы дальние машины уходили в перспективу
       const sorted = [...list].sort((a, b) => a.y - b.y);
       for (let i = 0; i < sorted.length; i++) {
         drawSuperDetailedCar(c, sorted[i], false);
       }
 
       if (VL.vehiclePlacement && VL.vehiclePlacement.active && VL.vehiclePlacement.vehConfig) {
-        const pos = screenToClampedRoadWorld(VL.vehiclePlacement.mouseX, VL.vehiclePlacement.mouseY);
+        const pos = getClampedRoadPosFromMouse(VL.vehiclePlacement.mouseX, VL.vehiclePlacement.mouseY);
         const ghostVeh = Object.assign({}, VL.vehiclePlacement.vehConfig, { x: pos.x, y: pos.y, dir: 1 });
         drawSuperDetailedCar(c, ghostVeh, true);
       }
