@@ -8,7 +8,7 @@
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 
   const VL = window.VL = {
-    version: '0.2.0',
+    version: '0.2.1',
     canvas,
     ctx,
     uiLayer,
@@ -16,10 +16,10 @@
     time: { last: performance.now(), dt: 0, elapsed: 0, fps: 60, frames: 0, fpsTimer: 0 },
     camera: {
       x: 0,
-      y: 260,
-      horizonRatio: 0.34, // Небо всегда занимает верхние 34% экрана
-      tilt: 0.58,         // Угол наклона поверхности земли (2.5D)
-      perspective: 0.00085
+      y: 420,
+      horizonRatio: 0.30, // Небо всегда занимает верхние 30% экрана
+      tilt: 0.62,         // Постоянный 2.5D угол наклона поверхности земли
+      zoom: 1
     },
     env: {
       hour: 15,
@@ -27,7 +27,7 @@
       season: 'summer',
       weather: 'clear',
       temperature: 22,
-      customSkyDraw: null // Слот для будущих кастомных фонов неба
+      customSkyDraw: null
     },
     state: {
       uiFocusCount: 0,
@@ -84,17 +84,17 @@
     VL.emit('module:registered', name);
   };
 
-  // Перевод мировых 2.5D координат (wx, wy, wz) в экранные (sx, sy, scale)
+  // Честная линейная 2.5D-проекция без заворачивания дороги у горизонта
   VL.worldToScreen = function (wx, wy, wz = 0) {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const horizonY = h * VL.camera.horizonRatio;
-    const relY = wy - VL.camera.y;
-    const syBase = horizonY + relY * VL.camera.tilt;
-    const depthFactor = Math.max(0.25, Math.min(2.2, (syBase - horizonY + 180) / (h - horizonY + 180)));
-    const sx = w * 0.5 + (wx - VL.camera.x) * depthFactor;
-    const sy = syBase - wz * depthFactor;
-    return { x: sx, y: sy, scale: depthFactor };
+    const groundCenterY = horizonY + (h - horizonY) * 0.5;
+    const z = VL.camera.zoom;
+
+    const sx = w * 0.5 + (wx - VL.camera.x) * z;
+    const sy = groundCenterY + (wy - VL.camera.y) * VL.camera.tilt * z - wz * z;
+    return { x: sx, y: sy, scale: z };
   };
 
   VL.isInputBlocked = function () {
@@ -251,7 +251,6 @@
     c.fillStyle = skyGrad;
     c.fillRect(0, 0, w, horizonY + 2);
 
-    // Мягкое солнце и дымка
     const sunX = w * 0.76 - (VL.camera.x * 0.015) % (w * 0.4);
     const sunY = horizonY * 0.34;
     const sunGlow = c.createRadialGradient(sunX, sunY, 6, sunX, sunY, 110);
@@ -276,12 +275,11 @@
     c.closePath();
     c.fill();
 
-    // Атмосферная дымка у горизонта
-    const haze = c.createLinearGradient(0, horizonY - 26, 0, horizonY + 4);
+    const haze = c.createLinearGradient(0, horizonY - 22, 0, horizonY + 2);
     haze.addColorStop(0, 'rgba(186, 214, 238, 0)');
-    haze.addColorStop(1, 'rgba(195, 218, 236, 0.72)');
+    haze.addColorStop(1, 'rgba(195, 218, 236, 0.65)');
     c.fillStyle = haze;
-    c.fillRect(0, horizonY - 26, w, 30);
+    c.fillRect(0, horizonY - 22, w, 24);
   }, 10);
 
   // Текстура зернистого асфальта
@@ -303,7 +301,7 @@
 
   let asphaltPattern = null;
 
-  // Слой 2: Земля, тротуар и дорога в 2.5D-перспективе под углом
+  // Слой 2: Ровная 2.5D-земля, тротуарная плитка и дорога без искажений
   VL.registerLayer('ground', (c, w, h) => {
     if (!asphaltPattern) asphaltPattern = createAsphaltPattern();
     const horizonY = Math.floor(h * VL.camera.horizonRatio);
@@ -313,58 +311,78 @@
     c.rect(0, horizonY, w, h - horizonY);
     c.clip();
 
-    // Базовая земля (тротуарно-природная зона вдоль горизонта)
-    const groundGrad = c.createLinearGradient(0, horizonY, 0, h);
-    groundGrad.addColorStop(0, '#4f584b');
-    groundGrad.addColorStop(0.25, '#3b4239');
-    groundGrad.addColorStop(1, '#2b302a');
-    c.fillStyle = groundGrad;
+    // Базовая земля (газон / городская территория)
+    c.fillStyle = '#384236';
     c.fillRect(0, horizonY, w, h - horizonY);
 
-    // Полотно дороги в 2.5D-перспективе (от мирового Y = 220 до Y = 720)
-    const roadTopL = VL.worldToScreen(VL.camera.x - 3000, 220);
-    const roadTopR = VL.worldToScreen(VL.camera.x + 3000, 220);
-    const roadBotL = VL.worldToScreen(VL.camera.x - 3000, 720);
-    const roadBotR = VL.worldToScreen(VL.camera.x + 3000, 720);
+    // Тонкая сетка ориентиров на земле (помогает четко ощущать движение по X и Y)
+    const tileW = 120 * VL.camera.zoom;
+    const tileH = 120 * VL.camera.tilt * VL.camera.zoom;
+    const origin = VL.worldToScreen(0, 0);
+    const startX = ((origin.x % tileW) + tileW) % tileW - tileW;
+    const startY = Math.max(horizonY, ((origin.y % tileH) + tileH) % tileH - tileH);
 
-    // Бордюр дальний
-    c.fillStyle = '#64748b';
-    c.fillRect(0, roadTopL.y - 6 * roadTopL.scale, w, 6 * roadTopL.scale);
-
-    // Асфальт
-    c.fillStyle = asphaltPattern;
+    c.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    c.lineWidth = 1;
     c.beginPath();
-    c.moveTo(0, roadTopL.y);
-    c.lineTo(w, roadTopR.y);
-    c.lineTo(w, roadBotR.y);
-    c.lineTo(0, roadBotL.y);
-    c.closePath();
-    c.fill();
-
-    // Затемнение дороги к горизонту (воздушная перспектива)
-    const roadShade = c.createLinearGradient(0, roadTopL.y, 0, roadBotL.y);
-    roadShade.addColorStop(0, 'rgba(148, 178, 206, 0.28)');
-    roadShade.addColorStop(0.5, 'rgba(15, 23, 42, 0.05)');
-    roadShade.addColorStop(1, 'rgba(10, 14, 20, 0.25)');
-    c.fillStyle = roadShade;
-    c.fillRect(0, roadTopL.y, w, roadBotL.y - roadTopL.y);
-
-    // Разметка по центру дороги с учётом движения камеры
-    const mid = VL.worldToScreen(0, 470);
-    c.strokeStyle = 'rgba(241, 245, 249, 0.55)';
-    c.lineWidth = Math.max(2, 5 * mid.scale);
-    const dashStep = 140 * mid.scale;
-    const offset = ((-VL.camera.x * mid.scale) % dashStep + dashStep) % dashStep;
-    c.beginPath();
-    for (let x = -dashStep + offset; x < w + dashStep; x += dashStep) {
-      c.moveTo(x, mid.y);
-      c.lineTo(x + dashStep * 0.52, mid.y);
+    for (let gx = startX; gx < w + tileW; gx += tileW) {
+      c.moveTo(gx, horizonY);
+      c.lineTo(gx, h);
+    }
+    for (let gy = startY; gy < h + tileH; gy += tileH) {
+      if (gy >= horizonY) {
+        c.moveTo(0, gy);
+        c.lineTo(w, gy);
+      }
     }
     c.stroke();
 
-    // Ближний бордюр
+    // Тротуар вдоль дороги (мировой Y от 120 до 260)
+    const walkTop = VL.worldToScreen(0, 120).y;
+    const roadTop = VL.worldToScreen(0, 260).y;
+    const roadBot = VL.worldToScreen(0, 620).y;
+
+    c.fillStyle = '#525864';
+    c.fillRect(0, walkTop, w, roadTop - walkTop);
+
+    // Дальний гранитный бордюр с объёмом
+    c.fillStyle = '#94a3b8';
+    c.fillRect(0, roadTop - 7, w, 4);
     c.fillStyle = '#475569';
-    c.fillRect(0, roadBotL.y, w, 10 * roadBotL.scale);
+    c.fillRect(0, roadTop - 3, w, 4);
+
+    // Полотно дороги с привязкой текстуры к мировым координатам
+    c.save();
+    c.translate(origin.x, origin.y);
+    c.fillStyle = asphaltPattern;
+    c.fillRect(-origin.x, roadTop - origin.y, w, roadBot - roadTop);
+    c.restore();
+
+    // Прерывистая разметка по центру дороги
+    const midY = (roadTop + roadBot) * 0.5;
+    c.strokeStyle = 'rgba(241, 245, 249, 0.6)';
+    c.lineWidth = 4;
+    const dashStep = 140 * VL.camera.zoom;
+    const dashOffset = ((origin.x % dashStep) + dashStep) % dashStep;
+    c.beginPath();
+    for (let x = -dashStep + dashOffset; x < w + dashStep; x += dashStep) {
+      c.moveTo(x, midY);
+      c.lineTo(x + dashStep * 0.52, midY);
+    }
+    c.stroke();
+
+    // Ближний гранитный бордюр с объёмом
+    c.fillStyle = '#94a3b8';
+    c.fillRect(0, roadBot, w, 5);
+    c.fillStyle = '#334155';
+    c.fillRect(0, roadBot + 5, w, 6);
+
+    // Мягкая дымка у самой линии горизонта
+    const haze = c.createLinearGradient(0, horizonY, 0, horizonY + 28);
+    haze.addColorStop(0, 'rgba(186, 214, 238, 0.35)');
+    haze.addColorStop(1, 'rgba(186, 214, 238, 0)');
+    c.fillStyle = haze;
+    c.fillRect(0, horizonY, w, 28);
 
     c.restore();
   }, 10);
@@ -394,7 +412,7 @@
     VL.updateInputAxes();
     const speed = VL.input.sprint ? 420 : 220;
     VL.camera.x += VL.input.moveX * speed * dt;
-    VL.camera.y = Math.max(-200, Math.min(950, VL.camera.y + VL.input.moveY * speed * dt));
+    VL.camera.y = Math.max(-400, Math.min(1200, VL.camera.y + VL.input.moveY * speed * dt));
 
     VL.emit('update', dt);
 
