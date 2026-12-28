@@ -7,13 +7,51 @@
       VL._layers.entities = VL._layers.entities.filter(layer => layer.priority !== 44);
     }
 
-    // 2. ЧЕСТНЫЕ ГРАНИЦЫ ПРОЕЗЖЕЙ ЧАСТИ (в core.js дорога с разметкой: Y от 260 до 620)
-    function getTrueRoadBounds() {
-      return {
+        // 2. ОТКРЫТЫЙ РЕЕСТР РАЙОНОВ И ДОРОЖНЫХ ЗОН (на вырост: разные дороги, полосы, светофоры и фон)
+    VL.districts = VL.districts || {};
+    VL.registerDistrict = function (id, cfg) {
+      VL.districts[id] = Object.assign({
+        id,
+        name: 'Район Владивостока',
         minX: -25000,
         maxX: 25000,
-        minY: 276, // Сразу ниже верхнего гранитного бордюра (Y=260)
-        maxY: 604  // Сразу выше нижнего гранитного бордюра (Y=620)
+        minY: -210, // Верхняя линия застройки (будущие дома)
+        maxY: 725,  // Нижняя граница (забор набережной у моря)
+        horizonTheme: 'hills',
+        roadZones: null // null = весь городской асфальт района от minY до maxY
+      }, cfg);
+      return VL.districts[id];
+    };
+
+    VL.setActiveDistrict = function (id) {
+      const d = VL.districts[id];
+      if (!d) return null;
+      VL.currentDistrict = d;
+      if (VL.env && d.horizonTheme) {
+        VL.env.horizonTheme = d.horizonTheme;
+      }
+      VL.emit('district:changed', d);
+      return d;
+    };
+
+    // Регистрируем стартовый район Набережной (машины ездят по всему асфальту от линии домов до забора у моря)
+    VL.registerDistrict('embankment_vl', {
+      name: 'Набережная и Центральный проспект',
+      minX: -25000,
+      maxX: 25000,
+      minY: -210,
+      maxY: 725,
+      horizonTheme: 'hills'
+    });
+    VL.setActiveDistrict('embankment_vl');
+
+    function getTrueRoadBounds() {
+      const d = VL.currentDistrict || { minX: -25000, maxX: 25000, minY: -210, maxY: 725 };
+      return {
+        minX: d.minX,
+        maxX: d.maxX,
+        minY: d.minY,
+        maxY: d.maxY
       };
     }
 
@@ -36,11 +74,35 @@
         v.x = b.maxX;
         if (v.vx > 0) v.vx = 0;
       }
+
+      // Учитываем коллизии будущих зданий и объектов (кроме глобальных границ уровня)
+      const cols = VL.colliders || [];
+      const halfW = 62;
+      const halfH = 18;
+      for (let i = 0; i < cols.length; i++) {
+        const box = cols[i];
+        if (!box || box.w > 50000) continue; // Пропускаем глобальные рамки мира из environment_zones.js
+        const cx = box.x + box.w * 0.5;
+        const cy = box.y + box.h * 0.5;
+        const dx = v.x - cx;
+        const dy = v.y - cy;
+        const ox = (box.w * 0.5 + halfW) - Math.abs(dx);
+        const oy = (box.h * 0.5 + halfH) - Math.abs(dy);
+        if (ox > 0 && oy > 0) {
+          if (ox < oy) {
+            v.x += dx >= 0 ? ox : -ox;
+            v.vx = 0;
+          } else {
+            v.y += dy >= 0 ? oy : -oy;
+            v.vy = 0;
+          }
+        }
+      }
     }
 
     function screenToRoadWorld(clientX, clientY) {
       let wx = VL.player ? VL.player.x : 0;
-      let wy = 440;
+      let wy = VL.player ? VL.player.y : 440;
       if (typeof VL.worldToScreen === 'function') {
         for (let iter = 0; iter < 8; iter++) {
           const p0 = VL.worldToScreen(wx, wy, 0);
@@ -62,7 +124,7 @@
       };
     }
 
-    // Принудительно удерживаем все машины и голограмму спавна в реальной полосе дороги Y = 276..604
+    // Принудительно удерживаем все машины в пределах активного района (от линии домов до забора у моря)
     VL.on('update', () => {
       const list = VL.fractionVehicles || [];
       for (let i = 0; i < list.length; i++) {
