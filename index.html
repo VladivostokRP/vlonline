@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="screen-orientation" content="landscape" />
+  <title>ВЛАДИВОСТОК ОНЛАЙН</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d12; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
+    input, textarea { user-select: text; -webkit-user-select: text; }
+    #game-wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+    canvas#game-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #ui-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+    #ui-layer .interactive { pointer-events: auto; }
+    #rotate-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(10, 12, 18, 0.96); backdrop-filter: blur(10px);
+      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+    }
+    @media screen and (orientation: portrait) {
+      body.mobile-mode #rotate-overlay { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas"></canvas>
+    <div id="ui-layer"></div>
+  </div>
+
+  <div id="rotate-overlay">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:16px">
+      <rect x="4" y="2" width="16" height="20" rx="2" transform="rotate(90 12 12)"/>
+      <path d="M12 18h.01"/>
+    </svg>
+    <div style="font-size:18px;font-weight:700;letter-spacing:0.5px;">ПОВЕРНИТЕ УСТРОЙСТВО ГОРИЗОНТАЛЬНО</div>
+    <div style="font-size:13px;color:#94a3b8;margin-top:8px;">Игра работает в альбомном формате</div>
+  </div>
+
+  <!-- БАЗОВОЕ ЯДРО -->
+  <script src="js/core.js?v=1"></script>
+
+  <!-- НОВЫЕ МОДУЛИ ПОДКЛЮЧАТЬ СТРОГО НИЖЕ ЭТОЙ СТРОКИ -->
+
+</body>
+</html>
