@@ -2,7 +2,6 @@
   'use strict';
 
   VL.registerModule('crmp_part1_traffic_physics_seating', function (VL) {
-    // 1. Зачищаем старые обработчики физики разгона, чтобы работала только плавная физика
     if (VL._events && Array.isArray(VL._events.update)) {
       VL._events.update = VL._events.update.filter(fn => {
         const str = fn.toString();
@@ -10,21 +9,20 @@
       });
     }
 
-    // 2. Архитектура настройки трафика и пешеходов по районам (на будущее: 1, 2, 3 или 4 полосы + тротуары)
+    // 1. Точные координаты Владивостока: набережная вверху (Y: -155..55), 2 полосы дороги ниже (Y: 235 и Y: 375)
     VL.districtTrafficProfiles = VL.districtTrafficProfiles || {
       default: {
         laneCount: 2,
         lanes: [
-          { y: 185, dir: -1, speed: 155, name: 'Встречная полоса' },
-          { y: 315, dir: 1,  speed: 165, name: 'Попутная полоса' }
+          { y: 235, yieldY: 182, dir: -1, speed: 155, name: 'Верхняя полоса (влево)' },
+          { y: 375, yieldY: 428, dir: 1,  speed: 165, name: 'Нижняя полоса (вправо)' }
         ],
         hasSidewalk: true,
         sidewalkZones: [
-          { minY: 430, maxY: 660, name: 'Набережная и прогулочная зона' },
-          { minY: -20, maxY: 115, name: 'Тротуар вдоль проспекта' }
+          { minY: -150, maxY: 50, name: 'Пешеходная брусчатка набережной' }
         ],
         maxCars: 8,
-        maxPeds: 12
+        maxPeds: 14
       }
     };
 
@@ -37,18 +35,17 @@
     VL.trafficPedestrians = VL.trafficPedestrians || [];
     VL.trafficReactionBubbles = VL.trafficReactionBubbles || [];
 
-    // Команды чата: /traffic <число> и /peds <число>
     if (typeof VL.registerCommand === 'function') {
       VL.registerCommand('traffic', (args) => {
         const prof = VL.getCurrentTrafficProfile();
         const val = parseInt(args[0], 10);
         if (isNaN(val) || val < 0 || val > 40) {
-          VL.addChatMessage(`[Трафик] Текущая плотность: ${prof.maxCars} машин. Использование: /traffic [0..40]`, '#38bdf8');
+          VL.addChatMessage(`[Трафик] Текущая плотность: ${prof.maxCars} авто. Использование: /traffic [0..40]`, '#38bdf8');
           return;
         }
         prof.maxCars = val;
         while (VL.trafficVehicles.length > val) VL.trafficVehicles.pop();
-        VL.addChatMessage(`[Трафик] Плотность потока машин установлена на ${val} авто (полос в районе: ${prof.laneCount}).`, '#4ade80');
+        VL.addChatMessage(`[Трафик] Плотность потока установлена на ${val} авто (полос: ${prof.laneCount}).`, '#4ade80');
       });
 
       VL.registerCommand('peds', (args) => {
@@ -60,113 +57,79 @@
         }
         prof.maxPeds = val;
         while (VL.trafficPedestrians.length > val) VL.trafficPedestrians.pop();
-        VL.addChatMessage(`[Пешеходы] Плотность пешеходов на тротуарах установлена на ${val} чел.`, '#4ade80');
+        VL.addChatMessage(`[Пешеходы] Плотность пешеходов на набережной установлена на ${val} чел.`, '#4ade80');
       });
     }
 
-    // 3. Монофонический звуковой канал СГУ и клаксона (мгновенный перезапуск для «ту-ту-ту» + удержание)
-    let sguCtx = null;
-    let activeToneNode = null;
-    let activeToneGain = null;
-    let activeToneTimer = null;
+    // 2. Монофонический плеер оригинальных файлов из папки sounds/ (без ИИ-генерации)
+    let currentVoiceAudio = null;
     let isHornHeld = false;
     let lastSignalPulseTime = 0;
     let lastCivilHornTime = 0;
 
-    function stopActiveSguTone(immediate = true) {
-      if (activeToneTimer) {
-        clearTimeout(activeToneTimer);
-        activeToneTimer = null;
+    function resolveUserSoundUrl(key) {
+      if (VL.soundEngine && VL.soundEngine.sounds && VL.soundEngine.sounds[key]) {
+        const entry = VL.soundEngine.sounds[key];
+        if (typeof entry === 'string') return entry;
+        if (entry && entry.src) return entry.src;
       }
-      if (activeToneNode && activeToneGain && sguCtx) {
-        try {
-          const now = sguCtx.currentTime;
-          activeToneGain.gain.cancelScheduledValues(now);
-          activeToneGain.gain.setValueAtTime(Math.max(0.0001, activeToneGain.gain.value), now);
-          activeToneGain.gain.exponentialRampToValueAtTime(0.0001, now + (immediate ? 0.008 : 0.03));
-          const oldOsc = activeToneNode;
-          setTimeout(() => { try { oldOsc.stop(); oldOsc.disconnect(); } catch (_) {} }, 35);
-        } catch (_) {}
-      }
-      activeToneNode = null;
-      activeToneGain = null;
+      const fallbackMap = {
+        sgu1: 'sounds/sgu1.mp3',
+        sgu2: 'sounds/sgu2.mp3',
+        horn: 'sounds/horn.mp3',
+        siren: 'sounds/siren.mp3'
+      };
+      return fallbackMap[key] || `sounds/${key}.mp3`;
     }
 
-    function playMonophonicTone(mode, holdContinuous = false) {
+    function stopCurrentVoiceAudio() {
+      if (currentVoiceAudio) {
+        try {
+          currentVoiceAudio.pause();
+          currentVoiceAudio.currentTime = 0;
+        } catch (_) {}
+        currentVoiceAudio = null;
+      }
+    }
+
+    function playUserSoundMonophonic(key, loopWhileHeld = false) {
+      stopCurrentVoiceAudio();
+      if (VL.soundEngine && typeof VL.soundEngine.stopAllOneShots === 'function') {
+        VL.soundEngine.stopAllOneShots();
+      }
+
+      if (key === 'sgu1' || key === 'sgu2') lastSignalPulseTime = performance.now();
+      else lastCivilHornTime = performance.now();
+
       try {
-        const Ctor = window.AudioContext || window.webkitAudioContext;
-        if (!Ctor) return;
-        if (!sguCtx) sguCtx = new Ctor();
-        if (sguCtx.state === 'suspended') sguCtx.resume();
-
-        // Мгновенно обрываем предыдущий звук, чтобы не было наложения друг на друга
-        stopActiveSguTone(true);
-
-        const now = sguCtx.currentTime;
-        const osc = sguCtx.createOscillator();
-        const gain = sguCtx.createGain();
-        const filter = sguCtx.createBiquadFilter();
-
-        filter.type = 'bandpass';
-        filter.frequency.value = mode === 'civil_horn' ? 420 : 680;
-        filter.Q.value = 1.6;
-
-        osc.type = mode === 'civil_horn' ? 'sawtooth' : 'square';
-
-        if (mode === 'sgu1') {
-          // Чёткий полицейский «Кряк» (Airhorn Yelp)
-          osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(840, now + 0.06);
-          osc.frequency.exponentialRampToValueAtTime(430, now + 0.22);
-          lastSignalPulseTime = performance.now();
-        } else if (mode === 'sgu2') {
-          // Низкий басовитый «Горн СГУ»
-          osc.frequency.setValueAtTime(340, now);
-          osc.frequency.linearRampToValueAtTime(395, now + 0.08);
-          osc.frequency.linearRampToValueAtTime(310, now + 0.35);
-          lastSignalPulseTime = performance.now();
-        } else {
-          // Обычный автомобильный клаксон (на него трафик не уступает, а злится)
-          osc.frequency.setValueAtTime(415, now);
-          lastCivilHornTime = performance.now();
-        }
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(mode === 'civil_horn' ? 0.11 : 0.14, now + 0.01);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(sguCtx.destination);
-        osc.start(now);
-
-        activeToneNode = osc;
-        activeToneGain = gain;
-
-        if (!holdContinuous) {
-          const durMs = mode === 'sgu1' ? 230 : (mode === 'sgu2' ? 380 : 260);
-          activeToneTimer = setTimeout(() => {
-            if (!isHornHeld) stopActiveSguTone(false);
-          }, durMs);
-        }
+        const src = resolveUserSoundUrl(key);
+        const audio = new Audio(src);
+        audio.volume = 0.85;
+        audio.loop = !!loopWhileHeld;
+        currentVoiceAudio = audio;
+        audio.play().catch(() => {
+          if (VL.soundEngine && typeof VL.soundEngine.playOneShot === 'function') {
+            VL.soundEngine.playOneShot(key);
+          }
+        });
       } catch (_) {}
     }
 
-    // Привязываем монофонические кнопки на 3D-пульте СГУ + удержание
-    function bindMonophonicSguButtons() {
+    function bindUserSguButtons() {
       const g1 = document.getElementById('vl-sgu3-g1');
       const g2 = document.getElementById('vl-sgu3-g2');
       if (g1) {
         g1.onpointerdown = (e) => {
           e.preventDefault();
           isHornHeld = true;
-          playMonophonicTone('sgu1', true);
+          playUserSoundMonophonic('sgu1', true);
         };
       }
       if (g2) {
         g2.onpointerdown = (e) => {
           e.preventDefault();
           isHornHeld = true;
-          playMonophonicTone('sgu2', true);
+          playUserSoundMonophonic('sgu2', true);
         };
       }
     }
@@ -174,27 +137,27 @@
     window.addEventListener('pointerup', () => {
       if (isHornHeld) {
         isHornHeld = false;
-        stopActiveSguTone(true);
+        stopCurrentVoiceAudio();
       }
     });
 
-    // Клавиша H: для служебной с СГУ — кряк/горн при удержании; для обычной — клаксон (вызывает злость у трафика)
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.code !== 'KeyH' || VL.isInputBlocked()) return;
       const veh = VL.player && VL.player.inVehicle;
       if (!veh) return;
       e.stopImmediatePropagation();
       isHornHeld = true;
-      playMonophonicTone(veh.isService ? 'sgu1' : 'civil_horn', true);
+      playUserSoundMonophonic(veh.isService ? 'sgu1' : 'horn', true);
     }, true);
 
     window.addEventListener('keyup', (e) => {
       if (e.code === 'KeyH' && isHornHeld) {
         isHornHeld = false;
-        stopActiveSguTone(true);
+        stopCurrentVoiceAudio();
       }
     }, true);
-    // 4. Меню выбора места при посадке (F) и плавная анимация посадки/высадки ботов
+
+    // 3. Меню выбора места при посадке (F) и плавная анимация посадки/высадки ботов
     const seatMenuStyle = document.createElement('style');
     seatMenuStyle.textContent = `
       #vl-seat-picker {
@@ -227,7 +190,7 @@
       seatPicker.classList.remove('open');
       pendingSeatVehicle = null;
       VL.player.inVehicle = veh;
-      VL.player.seatIndex = seatIndex; // 0: водитель, 1: передний пассажир, 2: задний левый, 3: задний правый
+      VL.player.seatIndex = seatIndex;
       VL.player.x = veh.x;
       VL.player.y = veh.y;
       veh.doorOpenTimer = 0.65;
@@ -271,7 +234,6 @@
       });
     }
 
-    // Перехват клавиши F для открытия выбора места или выхода из авто
     window.addEventListener('keydown', (e) => {
       if (e.repeat || VL.isInputBlocked()) return;
 
@@ -292,7 +254,7 @@
           veh.doorOpenTimer = 0.65;
           p.inVehicle = null;
           p.seatIndex = 0;
-          p.y = veh.y + 34;
+          p.y = Math.min(445, veh.y + 32);
           return;
         }
         const list = VL.fractionVehicles || [];
@@ -309,7 +271,6 @@
       }
     }, true);
 
-    // Плавная анимация посадки/высадки ботов (задержанных в конвое / пациентов СМП / напарников)
     VL.animateNpcBoardVehicle = function (npc, veh, seatIdx = 2) {
       if (!npc || !veh) return;
       boardingAnimations.push({
@@ -329,38 +290,49 @@
       boardingAnimations.push({
         npc, veh, mode: 'exit',
         targetX: veh.x - (veh.dir || 1) * 24,
-        targetY: veh.y + 42,
+        targetY: veh.y + 40,
         progress: 0
       });
     };
+
+    // 4. Спавн трафика по полосам, живой коридор по центру, пешеходы на набережной и быстрый отзывчивый разгон
     const TRAFFIC_CAR_MODELS = [
-      { name: 'Lada Granta', body: 'sedan', color: '#e2e8f0', topKmh: 175 },
-      { name: 'Toyota Camry', body: 'sedan', color: '#0f172a', topKmh: 210 },
-      { name: 'Skoda Octavia', body: 'sedan', color: '#475569', topKmh: 215 },
-      { name: 'Toyota Land Cruiser 200', body: 'suv', color: '#18181b', topKmh: 205 },
-      { name: 'BMW M5', body: 'sedan', color: '#1e3a8a', topKmh: 250 },
-      { name: 'ГАЗель Next', body: 'minibus', color: '#f8fafc', topKmh: 145 }
+      { id: 'lada_granta', name: 'Lada Granta', body: 'sedan', color: '#e2e8f0', topKmh: 175 },
+      { id: 'toyota_camry', name: 'Toyota Camry', body: 'sedan', color: '#0f172a', topKmh: 210 },
+      { id: 'skoda_octavia', name: 'Skoda Octavia', body: 'sedan', color: '#475569', topKmh: 215 },
+      { id: 'toyota_lc200', name: 'Toyota Land Cruiser 200', body: 'suv', color: '#18181b', topKmh: 205 },
+      { id: 'bmw_m5', name: 'BMW M5 F90', body: 'sedan', color: '#1e3a8a', topKmh: 250 },
+      { id: 'audi_a6', name: 'Audi A6', body: 'sedan', color: '#cbd5e1', topKmh: 235 },
+      { id: 'gazel_next', name: 'ГАЗель Next', body: 'minibus', color: '#f8fafc', topKmh: 145 }
     ];
 
-    const PED_OUTFITS = [
-      { top: '#1d4ed8', pants: '#0f172a', hair: '#2c1b12' },
-      { top: '#dc2626', pants: '#1e293b', hair: '#4a3219' },
-      { top: '#059669', pants: '#334155', hair: '#090d16' },
-      { top: '#7c3aed', pants: '#1e293b', hair: '#78350f' },
-      { top: '#f8fafc', pants: '#334155', hair: '#1e293b' }
+    const FEMALE_STYLES = [
+      { top: '#e11d48', pants: '#1e293b', hair: '#facc15', hairStyle: 'long', skirt: true, bag: '#090d16' },
+      { top: '#7c3aed', pants: '#0f172a', hair: '#3f2314', hairStyle: 'ponytail', skirt: false, bag: '#f8fafc' },
+      { top: '#0284c7', pants: '#1e3a8a', hair: '#18181b', hairStyle: 'bob', skirt: true, bag: '#dc2626' },
+      { top: '#f8fafc', pants: '#334155', hair: '#b45309', hairStyle: 'long', skirt: false, bag: '#1e293b' },
+      { top: '#059669', pants: '#0f172a', hair: '#5c3419', hairStyle: 'ponytail', skirt: true, bag: '#facc15' }
+    ];
+
+    const MALE_STYLES = [
+      { top: '#1d4ed8', pants: '#0f172a', hair: '#2c1b12', hairStyle: 'short', cap: '#0f172a' },
+      { top: '#18181b', pants: '#334155', hair: '#18181b', hairStyle: 'short', cap: null },
+      { top: '#15803d', pants: '#1e293b', hair: '#4a3219', hairStyle: 'fade', cap: null },
+      { top: '#cbd5e1', pants: '#1e3a8a', hair: '#78350f', hairStyle: 'short', cap: '#1d4ed8' },
+      { top: '#b91c1c', pants: '#090d16', hair: '#090d16', hairStyle: 'fade', cap: null }
     ];
 
     function spawnTrafficCar(prof, px) {
       if (!prof.lanes || !prof.lanes.length) return;
-      const lane = prof.lanes[Math.floor(Math.random() * prof.lanes.length)];
+      const laneIdx = Math.floor(Math.random() * prof.lanes.length);
+      const lane = prof.lanes[laneIdx];
       const tpl = TRAFFIC_CAR_MODELS[Math.floor(Math.random() * TRAFFIC_CAR_MODELS.length)];
-      const spawnOffset = (Math.random() < 0.5 ? -1 : 1) * (850 + Math.random() * 550);
+      const spawnOffset = (Math.random() < 0.5 ? -1 : 1) * (880 + Math.random() * 580);
       const x = px + spawnOffset;
       const y = lane.y;
 
-      // Проверка, чтобы новая машина не спавнилась поверх другой
       const allCars = [...VL.trafficVehicles, ...(VL.fractionVehicles || [])];
-      if (allCars.some(c => Math.abs(c.x - x) < 220 && Math.abs(c.y - y) < 35)) return;
+      if (allCars.some(c => Math.abs(c.x - x) < 230 && Math.abs(c.y - y) < 40)) return;
 
       const letters = 'АВЕКМНОРСТУХ';
       const rndL = () => letters[Math.floor(Math.random() * letters.length)];
@@ -368,12 +340,15 @@
 
       VL.trafficVehicles.push({
         isTraffic: true,
+        id: tpl.id,
         name: tpl.name,
         body: tpl.body,
+        bodyStyle: tpl.body,
         color: tpl.color,
         plate,
         x, y,
         baseLaneY: lane.y,
+        yieldLaneY: lane.yieldY,
         dir: lane.dir,
         cruiseSpeed: lane.speed * (0.88 + Math.random() * 0.24),
         vx: lane.dir * lane.speed,
@@ -390,24 +365,24 @@
     function spawnTrafficPedestrian(prof, px) {
       if (!prof.hasSidewalk || !prof.sidewalkZones || !prof.sidewalkZones.length) return;
       const zone = prof.sidewalkZones[Math.floor(Math.random() * prof.sidewalkZones.length)];
-      const out = PED_OUTFITS[Math.floor(Math.random() * PED_OUTFITS.length)];
-      const x = px + (Math.random() - 0.5) * 1600;
+      const isFemale = Math.random() < 0.5;
+      const bank = isFemale ? FEMALE_STYLES : MALE_STYLES;
+      const st = bank[Math.floor(Math.random() * bank.length)];
+
+      const x = px + (Math.random() - 0.5) * 1500;
       const y = zone.minY + Math.random() * (zone.maxY - zone.minY);
       const dir = Math.random() < 0.5 ? 1 : -1;
 
-      VL.trafficPedestrians.push({
+      VL.trafficPedestrians.push(Object.assign({
+        isFemale,
         x, y,
         zoneMinY: zone.minY,
         zoneMaxY: zone.maxY,
         dir,
-        speed: 32 + Math.random() * 18,
+        speed: 30 + Math.random() * 18,
         walkCycle: Math.random() * 10,
-        topColor: out.top,
-        pantsColor: out.pants,
-        hairColor: out.hair,
-        skinTone: '#f1c6a7',
-        panicTimer: 0
-      });
+        skinTone: isFemale ? '#f8d2ba' : '#eec3a5'
+      }, st));
     }
 
     function addReactionBubble(car, emoji, text) {
@@ -425,14 +400,13 @@
     let nitroFuel = 100;
 
     VL.on('update', (dt) => {
-      bindMonophonicSguButtons();
+      bindUserSguButtons();
       const prof = VL.getCurrentTrafficProfile();
       const p = VL.player;
       const px = p ? p.x : 0;
       const inVeh = p && p.inVehicle;
       const isDriver = inVeh && (p.seatIndex === undefined || p.seatIndex === 0);
 
-      // А. Анимация плавной посадки/высадки ботов
       for (let i = boardingAnimations.length - 1; i >= 0; i--) {
         const anim = boardingAnimations[i];
         anim.progress += dt * 1.8;
@@ -450,7 +424,6 @@
         }
       }
 
-      // Б. Плавный, реалистичный разгон (6-9 сек до 100 км/ч) и урон ХП при любых ударах
       const list = VL.fractionVehicles || [];
       const mx = VL.input ? VL.input.moveX : 0;
       const my = VL.input ? VL.input.moveY : 0;
@@ -463,7 +436,7 @@
         if (!v) continue;
         if (v.doorOpenTimer > 0) v.doorOpenTimer = Math.max(0, v.doorOpenTimer - dt);
         const dir = v.dir || 1;
-        const isDamaged = !!(v.isDestroyed || v.isBurning || (v.health !== undefined && v.health <= 20));
+        const isDamaged = !!(v.isDestroyed || v.isBurning || (v.health !== undefined && v.health <= 15));
         if (isDamaged) v.engineOn = false;
 
         if (v === inVeh && isDriver) {
@@ -471,14 +444,12 @@
           if (v.engineOn && (v.fuel || 0) > 0 && !isDamaged) {
             const curSpd = Math.hypot(v.vx || 0, v.vy || 0);
             const maxSpd = (v.topKmh || 200) / 0.36;
-            // Реалистичный плавный разгон: ~7 секунд до 100 км/ч (278 ед/с)
-            const baseAccel = Math.min(95, Math.max(48, (v.topKmh || 200) * 0.34));
-            const gearCurve = 0.72 + 0.28 * Math.sin(Math.min(1, curSpd / maxSpd) * Math.PI);
-            let accel = baseAccel * gearCurve;
+            const smoothStart = 0.65 + 0.35 * Math.min(1, curSpd / 120);
+            let accel = (v.accel || 480) * 0.85 * smoothStart;
 
             const isNitro = nitroKey && v.tuning && v.tuning.nitro && nitroFuel > 2 && hasGas;
             if (isNitro) {
-              accel *= 1.65;
+              accel *= 1.5;
               nitroFuel = Math.max(0, nitroFuel - 22 * dt);
             } else {
               nitroFuel = Math.min(100, nitroFuel + 10 * dt);
@@ -487,14 +458,14 @@
             if (hasGas) {
               cruiseSpd = 0;
               const reversing = (mx > 0 && (v.vx || 0) < -15) || (mx < 0 && (v.vx || 0) > 15);
-              v.vx = (v.vx || 0) + mx * (reversing ? accel * 2.1 : accel) * dt;
-              v.vy = (v.vy || 0) + my * (accel * 0.85) * dt;
+              v.vx = (v.vx || 0) + mx * (reversing ? accel * 1.9 : accel) * dt;
+              v.vy = (v.vy || 0) + my * (accel * 0.88) * dt;
             } else if (cruiseSpd > 0) {
-              v.vx += (dir * cruiseSpd - (v.vx || 0)) * Math.min(1, dt * 1.5);
+              v.vx += (dir * cruiseSpd - (v.vx || 0)) * Math.min(1, dt * 2.5);
             }
 
             const spd = Math.hypot(v.vx || 0, v.vy || 0);
-            const decel = brakeKey ? 210 : (hasGas ? 10 : 28);
+            const decel = brakeKey ? 520 : (hasGas ? 24 : 58);
             if (spd > 0) {
               const drop = Math.min(spd, decel * dt);
               v.vx *= (spd - drop) / spd;
@@ -510,7 +481,7 @@
           } else {
             const spd = Math.hypot(v.vx || 0, v.vy || 0);
             if (spd > 0) {
-              const drop = Math.min(spd, (brakeKey ? 220 : 35) * dt);
+              const drop = Math.min(spd, (brakeKey ? 540 : 65) * dt);
               v.vx *= (spd - drop) / spd;
               v.vy *= (spd - drop) / spd;
             }
@@ -522,13 +493,12 @@
         if (Math.abs(v.vx || 0) > 12) v.dir = v.vx >= 0 ? 1 : -1;
         v.wheelAngle = (v.wheelAngle || 0) + ((v.vx || 0) * dt) * 0.08;
 
-        // Удар о границы дороги / парапет набережной снижает ХП машины
         const hitWallY = v.y < d.minY || v.y > d.maxY;
         const hitWallX = v.x < d.minX || v.x > d.maxX;
         if (hitWallY || hitWallX) {
           const impactSpd = Math.hypot(v.vx || 0, v.vy || 0);
           if (impactSpd > 95) {
-            v.health = Math.max(5, (v.health ?? 100) - impactSpd * 0.045);
+            v.health = Math.max(5, (v.health ?? 100) - impactSpd * 0.04);
           }
           if (v.y < d.minY) { v.y = d.minY; v.vy = Math.abs(v.vy || 0) * 0.25; }
           if (v.y > d.maxY) { v.y = d.maxY; v.vy = -Math.abs(v.vy || 0) * 0.25; }
@@ -537,7 +507,6 @@
         }
       }
 
-      // В. Спавн и ИИ городского трафика + реакция на спецсигналы vs обычный гудок
       while (VL.trafficVehicles.length < (prof.maxCars || 0)) {
         spawnTrafficCar(prof, px);
         if (VL.trafficVehicles.length < (prof.maxCars || 0)) break;
@@ -545,7 +514,7 @@
 
       const nowMs = performance.now();
       const playerHasEmergency = !!(inVeh && inVeh.isService && (
-        inVeh.lightbarOn || inVeh.grilleStrobesOn || inVeh.sirenOn || (nowMs - lastSignalPulseTime < 1400)
+        inVeh.lightbarOn || inVeh.grilleStrobesOn || inVeh.sirenOn || (nowMs - lastSignalPulseTime < 1500)
       ));
       const playerHonkedCivil = !!(inVeh && !playerHasEmergency && (nowMs - lastCivilHornTime < 900));
 
@@ -561,25 +530,20 @@
         tc.yielding = false;
         tc.hazardOn = false;
 
-        // Проверка реакции на машину игрока
         if (inVeh) {
-          const dx = (tc.x - inVeh.x) * (inVeh.dir || 1);
-          const dy = Math.abs(tc.y - inVeh.y);
-          if (dx > -40 && dx < 460 && dy < 95) {
-            if (playerHasEmergency) {
-              // На спецсигналы (СГУ / люстра / стробы / сирена) — прижимаются к краю, включают аварийку и уступают!
-              tc.yielding = true;
-              tc.hazardOn = true;
-              targetSpd = tc.cruiseSpeed * 0.28;
-              targetY = tc.dir === 1 ? tc.baseLaneY + 52 : tc.baseLaneY - 52;
-            } else if (playerHonkedCivil && dx > 0 && dx < 240 && dy < 55) {
-              // На обычный гудок H — не уступают, а раздражённо показывают 😡 или ❓
-              addReactionBubble(tc, Math.random() < 0.65 ? '😡' : '❓', 'Куда сигналишь?!');
-            }
+          const aheadInDir = (tc.x - inVeh.x) * (inVeh.dir || 1);
+          const distY = Math.abs(tc.y - inVeh.y);
+
+          if (playerHasEmergency && aheadInDir > -80 && aheadInDir < 520 && distY < 165) {
+            tc.yielding = true;
+            tc.hazardOn = true;
+            targetY = tc.yieldLaneY;
+            targetSpd = tc.cruiseSpeed * 0.35;
+          } else if (playerHonkedCivil && aheadInDir > 0 && aheadInDir < 260 && distY < 60) {
+            addReactionBubble(tc, Math.random() < 0.65 ? '😡' : '❓', 'Куда сигналишь?!');
           }
         }
 
-        // Соблюдение дистанции до машин впереди по полосе
         const allObstacles = [...VL.trafficVehicles, ...list];
         for (let k = 0; k < allObstacles.length; k++) {
           const other = allObstacles[k];
@@ -593,14 +557,13 @@
         }
 
         const curVx = Math.abs(tc.vx || 0);
-        const nextVx = curVx + (targetSpd - curVx) * Math.min(1, dt * 2.4);
+        const nextVx = curVx + (targetSpd - curVx) * Math.min(1, dt * 2.8);
         tc.vx = tc.dir * nextVx;
-        tc.vy = (targetY - tc.y) * Math.min(1, dt * 2.5);
+        tc.vy = (targetY - tc.y) * Math.min(1, dt * 3.4);
         tc.x += tc.vx * dt;
         tc.y += tc.vy * dt;
         tc.wheelAngle = (tc.wheelAngle || 0) + (tc.vx * dt) * 0.08;
 
-        // Столкновение машины игрока с трафиком — снижаем ХП обеим машинам
         if (inVeh && Math.abs(inVeh.x - tc.x) < 146 && Math.abs(inVeh.y - tc.y) < 34) {
           const relSpd = Math.abs((inVeh.vx || 0) - (tc.vx || 0));
           const pushSign = inVeh.x < tc.x ? -1 : 1;
@@ -616,7 +579,6 @@
         }
       }
 
-      // Г. Пешеходы на тротуарах и набережной
       while (VL.trafficPedestrians.length < (prof.maxPeds || 0)) {
         spawnTrafficPedestrian(prof, px);
         if (VL.trafficPedestrians.length < (prof.maxPeds || 0)) break;
