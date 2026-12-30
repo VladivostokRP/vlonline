@@ -3,7 +3,7 @@
 
   VL.registerModule('crmp_part2_uniforms_and_night_lights', function (VL) {
     if (VL._layers && Array.isArray(VL._layers.entities)) {
-      VL._layers.entities = VL._layers.entities.filter(l => ![51, 52, 55].includes(l.priority));
+      VL._layers.entities = VL._layers.entities.filter(l => ![51, 52, 55, 58].includes(l.priority));
     }
 
     VL.fractionUniformCatalog = VL.fractionUniformCatalog || {};
@@ -68,82 +68,68 @@
       { id: 'trk_fem_anchor', name: 'Женский образ телеведущей новостей', isFemale: true, skirt: true, top: '#be123c', pants: '#0f172a', shirt: '#ffffff', hat: 'none', pinRf: true, badge: 'ЭФИР' },
       { id: 'trk_cam', name: 'Полевая куртка телеоператора', top: '#334155', pants: '#1e293b', shirt: '#94a3b8', hat: 'cap_trk', backText: 'ТРК 25', badge: 'ОПЕРАТОР' }
     ];
+
+    // Прямая привязка формы к родному скину сущности (без создания второго человека поверх!)
+    VL.applyUniformToEntity = function (ent, u) {
+      if (!ent) return;
+      ent.activeUniform = u || null;
+      if (!u) return;
+      ent.customStyle = ent.customStyle || {};
+      ent.customStyle.topColor = u.top || '#1e293b';
+      ent.customStyle.pantsColor = u.pants || '#0f172a';
+      ent.customStyle.shirtColor = u.shirt || u.top || '#1e293b';
+      ent.customStyle.tieColor = u.tie || null;
+    };
+    // 2. Ровная векторная нашивка на спине в рамке строго по центру
     function drawCenteredFramedBackPatch(c, text, torsoY) {
       if (!text) return;
       const upper = text.toUpperCase();
-
-      let patchBg = '#090d16';
-      let frameCol = '#38bdf8';
-      let textFill = '#ffffff';
+      let patchBg = '#090d16', frameCol = '#38bdf8', textFill = '#ffffff';
 
       if (upper.includes('МВД') || upper.includes('ДПС') || upper.includes('ППС') || upper.includes('ОМОН')) {
-        patchBg = '#0f172a';
-        frameCol = upper.includes('ОМОН') ? '#ef4444' : '#3b82f6';
+        patchBg = '#0f172a'; frameCol = upper.includes('ОМОН') ? '#ef4444' : '#3b82f6';
       } else if (upper.includes('ФСБ')) {
-        patchBg = '#05070c';
-        frameCol = '#2563eb';
-        textFill = '#e0f2fe';
+        patchBg = '#05070c'; frameCol = '#2563eb'; textFill = '#e0f2fe';
       } else if (upper.includes('РОСГВАРДИЯ')) {
-        patchBg = '#4c0519';
-        frameCol = '#facc15';
+        patchBg = '#4c0519'; frameCol = '#facc15';
       } else if (upper.includes('ФСИН')) {
-        patchBg = '#172554';
-        frameCol = '#e11d48';
+        patchBg = '#172554'; frameCol = '#e11d48';
       } else if (upper.includes('АРМИЯ') || upper.includes('ВС РФ') || upper.includes('ВДВ') || upper.includes('ВОЕННАЯ')) {
-        patchBg = '#1b2415';
-        frameCol = upper.includes('ВОЕННАЯ') ? '#ef4444' : '#facc15';
-        textFill = '#fef08a';
+        patchBg = '#1b2415'; frameCol = upper.includes('ВОЕННАЯ') ? '#ef4444' : '#facc15'; textFill = '#fef08a';
       } else if (upper.includes('СМП') || upper.includes('РЕАНИМ')) {
-        patchBg = '#ffffff';
-        frameCol = '#dc2626';
-        textFill = '#dc2626';
+        patchBg = '#ffffff'; frameCol = '#dc2626'; textFill = '#dc2626';
       } else if (upper.includes('ПРЕССА') || upper.includes('ТРК')) {
-        patchBg = '#1e3a8a';
-        frameCol = '#facc15';
-        textFill = '#facc15';
+        patchBg = '#1e3a8a'; frameCol = '#facc15'; textFill = '#facc15';
       }
 
       c.save();
-      const maxBoxW = 17.5;
-      const boxH = 6.2;
-      const boxY = torsoY + 7.5;
-
+      const maxBoxW = 16.5, boxH = 5.8, boxY = torsoY + 7.5;
       c.fillStyle = patchBg;
-      c.beginPath();
-      c.roundRect(-maxBoxW * 0.5, boxY, maxBoxW, boxH, 1.5);
-      c.fill();
+      c.beginPath(); c.roundRect(-maxBoxW * 0.5, boxY, maxBoxW, boxH, 1.5); c.fill();
+      c.strokeStyle = frameCol; c.lineWidth = 0.95; c.stroke();
 
-      c.strokeStyle = frameCol;
-      c.lineWidth = 0.95;
-      c.stroke();
-
-      let fontSize = 4.4;
+      let fontSize = 4.2;
       c.font = `900 ${fontSize}px "Arial Black", "Segoe UI", sans-serif`;
       const rawW = c.measureText(text).width;
-      const innerMaxW = maxBoxW - 2.6;
-      if (rawW > innerMaxW) {
-        fontSize = Math.max(2.7, fontSize * (innerMaxW / rawW));
+      if (rawW > maxBoxW - 2.4) {
+        fontSize = Math.max(2.6, fontSize * ((maxBoxW - 2.4) / rawW));
         c.font = `900 ${fontSize.toFixed(1)}px "Arial Black", "Segoe UI", sans-serif`;
       }
 
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       const textY = boxY + boxH * 0.53;
-
-      c.lineWidth = 0.75;
-      c.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      c.lineWidth = 0.75; c.strokeStyle = 'rgba(0,0,0,0.85)';
       c.strokeText(text, 0, textY);
-
       c.fillStyle = textFill;
       c.fillText(text, 0, textY);
       c.restore();
     }
 
-    function drawRichCamoTexture(c, camoType, x, y, w, h) {
+    function drawCamoSpotsInside(c, camoType, x, y, w, h) {
       if (!camoType) return;
       c.save();
       c.beginPath(); c.roundRect(x, y, w, h, 3); c.clip();
-
       let cDark = '#1b2415', cMid = '#586949', cLight = '#8a825c';
       if (camoType === 'blue_digit') { cDark = '#090d16'; cMid = '#2563eb'; cLight = '#93c5fd'; }
       else if (camoType === 'urban_gray') { cDark = '#0f172a'; cMid = '#64748b'; cLight = '#cbd5e1'; }
@@ -151,212 +137,105 @@
       else if (camoType === 'multicam') { cDark = '#3a4224'; cMid = '#8c7e54'; cLight = '#d6c79c'; }
 
       c.globalAlpha = 0.55;
-      c.fillStyle = cDark;
-      c.fillRect(x + 1, y + 2, 6, 4); c.fillRect(x + w - 8, y + 8, 7, 5); c.fillRect(x + 3, y + h - 9, 8, 5);
-      c.fillStyle = cMid;
-      c.fillRect(x + w - 7, y + 2, 6, 5); c.fillRect(x + 2, y + 10, 6, 6); c.fillRect(x + w - 9, y + h - 7, 7, 4);
-      c.fillStyle = cLight;
-      c.fillRect(x + 6, y + 5, 5, 3); c.fillRect(x + 4, y + 16, 5, 3);
+      c.fillStyle = cDark; c.fillRect(x + 1, y + 2, 6, 4); c.fillRect(x + w - 8, y + 8, 7, 5);
+      c.fillStyle = cMid; c.fillRect(x + w - 7, y + 2, 6, 5); c.fillRect(x + 2, y + 10, 6, 6);
+      c.fillStyle = cLight; c.fillRect(x + 6, y + 5, 5, 3);
       c.restore();
     }
 
-    function drawSleeveChevronRf(c, sx, sy) {
-      c.save();
-      c.fillStyle = '#090d16';
-      c.beginPath(); c.roundRect(sx - 2.4, sy, 4.8, 6.4, 1.3); c.fill();
-      c.strokeStyle = '#facc15'; c.lineWidth = 0.55; c.stroke();
-      c.fillStyle = '#ffffff'; c.fillRect(sx - 1.6, sy + 1.0, 3.2, 1.2);
-      c.fillStyle = '#2563eb'; c.fillRect(sx - 1.6, sy + 2.2, 3.2, 1.2);
-      c.fillStyle = '#dc2626'; c.fillRect(sx - 1.6, sy + 3.4, 3.2, 1.2);
-      c.restore();
-    }
-
-    function drawFullCharacterWithUniform(c, ent) {
+    // 3. Точечная накладка деталей формы поверх РОДНОГО скелета (без второго человечка!)
+    function drawNativeSkeletonUniformDetails(c, ent) {
       if (!ent || ent.inVehicle || !ent.activeUniform) return;
       const u = ent.activeUniform;
+      VL.applyUniformToEntity(ent, u);
+
       const scr = VL.worldToScreen(ent.x, ent.y, ent.z || 0);
       const s = scr.scale * 1.25;
       const facing = ent.facing || 'down';
       const bob = Math.abs(Math.sin(ent.walkCycle || 0)) * 2.2;
       const swing = Math.sin(ent.walkCycle || 0) * 5.2;
-      const isFem = !!u.isFemale;
 
-      const skinCol = (ent.appearance && ent.appearance.skinTone) || '#f1c6a7';
-      const hairCol = (ent.appearance && ent.appearance.hairColor) || (isFem ? '#4a3219' : '#1e1b18');
+      // Плавное растворение дальних жителей при уходе вниз карты (чтобы горизонт оставался чистым)
+      let alpha = 1;
+      if (ent.isAmbientCitizen && VL.player) {
+        const dy = Math.abs(VL.player.y - ent.y);
+        if (dy > 230) alpha = Math.max(0, 1 - (dy - 230) / 140);
+        if (alpha <= 0.02) return;
+      }
 
       c.save();
+      c.globalAlpha = alpha;
       c.translate(scr.x, scr.y);
       c.scale(s, s);
 
-      c.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      c.beginPath(); c.ellipse(0, 2, 13, 5, 0, 0, Math.PI * 2); c.fill();
-
       const legY = -28 - bob * 0.4;
-      if (u.skirt) {
-        c.fillStyle = skinCol;
-        c.beginPath();
-        c.roundRect(-7.5, legY + 8 + swing * 0.2, 5.8, 15, 2);
-        c.roundRect(1.7, legY + 8 - swing * 0.2, 5.8, 15, 2);
-        c.fill();
-        c.fillStyle = u.pants || '#0f172a';
-        c.beginPath(); c.roundRect(-9.2, legY - 1, 18.4, 13, [2, 2, 4, 4]); c.fill();
-      } else {
-        c.fillStyle = u.pants || '#1e293b';
-        c.beginPath();
-        c.roundRect(-8.8, legY + swing * 0.25, 7.6, 23, 2.5);
-        c.roundRect(1.2, legY - swing * 0.25, 7.6, 23, 2.5);
-        c.fill();
-        if (u.camo) {
-          drawRichCamoTexture(c, u.camo, -8.8, legY + swing * 0.25, 7.6, 21);
-          drawRichCamoTexture(c, u.camo, 1.2, legY - swing * 0.25, 7.6, 21);
-        }
-        if (u.kneepads) {
-          c.fillStyle = '#090d16';
-          c.beginPath();
-          c.roundRect(-8.3, legY + 9 + swing * 0.25, 6.6, 4.5, 1.5);
-          c.roundRect(1.7, legY + 9 - swing * 0.25, 6.6, 4.5, 1.5);
-          c.fill();
-        }
-        if (u.stripe) {
-          c.fillStyle = u.stripe;
-          c.fillRect(-8.8, legY + 1, 1.3, 20);
-          c.fillRect(7.5, legY + 1, 1.3, 20);
-        }
-        if (u.reflective) {
-          c.fillStyle = '#f8fafc';
-          c.fillRect(-8.8, legY + 14, 7.6, 2.2);
-          c.fillRect(1.2, legY + 14, 7.6, 2.2);
-        }
+      const torsoY = -55 - bob;
+      const torsoW = 22;
+      const torsoH = 27;
+
+      // Камуфляж строго внутри родных границ брюк и торса
+      if (u.camo) {
+        drawCamoSpotsInside(c, u.camo, -8.2, legY + swing * 0.25, 7, 21);
+        drawCamoSpotsInside(c, u.camo, 1.2, legY - swing * 0.25, 7, 21);
+        drawCamoSpotsInside(c, u.camo, -11, torsoY, torsoW, torsoH);
       }
 
-      c.fillStyle = '#05070c';
-      c.beginPath();
-      c.roundRect(-9, -6 + swing * 0.15, 7.8, 6.5, 2);
-      c.roundRect(1.2, -6 - swing * 0.15, 7.8, 6.5, 2);
-      c.fill();
-
-      const torsoY = -56 - bob;
-      const torsoH = u.isCoat ? 34 : 29;
-      const torsoW = isFem ? 21.6 : 24;
-      const torsoX = -torsoW * 0.5;
-
-      c.fillStyle = u.top || '#1e293b';
-      c.beginPath(); c.roundRect(torsoX, torsoY, torsoW, torsoH, 4.5); c.fill();
-      c.strokeStyle = 'rgba(0,0,0,0.48)'; c.lineWidth = 0.85; c.stroke();
-
-      if (u.camo) drawRichCamoTexture(c, u.camo, torsoX, torsoY, torsoW, torsoH);
+      if (u.kneepads) {
+        c.fillStyle = '#090d16';
+        c.beginPath();
+        c.roundRect(-7.8, legY + 9 + swing * 0.25, 6.2, 4.2, 1.5);
+        c.roundRect(1.6, legY + 9 - swing * 0.25, 6.2, 4.2, 1.5);
+        c.fill();
+      }
 
       if (u.reflective) {
         c.fillStyle = '#f8fafc';
-        c.fillRect(torsoX + 0.3, torsoY + 18, torsoW - 0.6, 2.4);
-        c.fillRect(torsoX + 0.3, torsoY + 23, torsoW - 0.6, 2.4);
-        c.fillStyle = '#38bdf8';
-        c.fillRect(torsoX + 0.3, torsoY + 20.4, torsoW - 0.6, 0.8);
+        c.fillRect(-10.8, torsoY + 17, 21.6, 2.3);
+        c.fillRect(-10.8, torsoY + 22, 21.6, 2.3);
       }
 
       if (facing !== 'up') {
-        if (u.shirt && u.shirt !== u.top) {
-          c.fillStyle = u.shirt;
-          c.beginPath(); c.moveTo(-4.2, torsoY); c.lineTo(4.2, torsoY); c.lineTo(0, torsoY + 11.5); c.closePath(); c.fill();
-        }
-        if (u.tie) {
-          c.fillStyle = u.tie;
-          c.beginPath(); c.moveTo(-1.3, torsoY + 2); c.lineTo(1.3, torsoY + 2); c.lineTo(1.6, torsoY + 13); c.lineTo(0, torsoY + 15.5); c.lineTo(-1.6, torsoY + 13); c.closePath(); c.fill();
-        }
-        if (u.isCoat) {
-          c.strokeStyle = '#cbd5e1'; c.lineWidth = 0.9;
-          c.beginPath(); c.moveTo(0, torsoY + 9); c.lineTo(0, torsoY + torsoH); c.stroke();
+        if (u.vest) {
+          c.fillStyle = u.vest;
+          c.beginPath(); c.roundRect(-10, torsoY + 3, 20, 20, 3); c.fill();
+          c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 0.8; c.stroke();
+          c.fillStyle = 'rgba(0,0,0,0.5)';
+          c.fillRect(-7, torsoY + 12, 4, 7); c.fillRect(-2, torsoY + 12, 4, 7); c.fillRect(3, torsoY + 12, 4, 7);
         }
         if (u.stethoscope) {
           c.strokeStyle = '#0f172a'; c.lineWidth = 1.4;
           c.beginPath(); c.arc(0, torsoY + 4, 5, 0.15, Math.PI - 0.15); c.stroke();
-          c.fillStyle = '#cbd5e1'; c.beginPath(); c.arc(4, torsoY + 9.5, 1.7, 0, Math.PI * 2); c.fill();
         }
         if (u.goldTrim) {
           c.fillStyle = '#facc15';
-          for (let py = torsoY + 11; py <= torsoY + 23; py += 4) {
-            c.beginPath(); c.arc(-2, py, 1.05, 0, Math.PI * 2); c.arc(2, py, 1.05, 0, Math.PI * 2); c.fill();
+          for (let py = torsoY + 11; py <= torsoY + 22; py += 4) {
+            c.beginPath(); c.arc(-2, py, 1, 0, Math.PI * 2); c.arc(2, py, 1, 0, Math.PI * 2); c.fill();
           }
-          c.strokeStyle = '#facc15'; c.lineWidth = 1.1;
-          c.beginPath(); c.moveTo(torsoX + torsoW - 1.5, torsoY + 2); c.quadraticCurveTo(5, torsoY + 12, 2, torsoY + 10); c.stroke();
-        }
-        if (u.badge) {
-          c.fillStyle = u.medCross ? '#dc2626' : '#facc15';
-          c.beginPath(); c.roundRect(3.8, torsoY + 8, 4.6, 3.2, 1); c.fill();
-        }
-        if (u.vest) {
-          c.fillStyle = u.vest;
-          c.beginPath(); c.roundRect(torsoX + 1, torsoY + 3, torsoW - 2, 21, 3); c.fill();
-          c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 0.8; c.stroke();
-          c.fillStyle = 'rgba(0,0,0,0.52)';
-          c.fillRect(-7.5, torsoY + 13, 4.2, 7.5);
-          c.fillRect(-2.1, torsoY + 13, 4.2, 7.5);
-          c.fillRect(3.3, torsoY + 13, 4.2, 7.5);
         }
       } else {
         drawCenteredFramedBackPatch(c, u.backText, torsoY);
       }
 
-      c.fillStyle = '#090d16'; c.fillRect(torsoX, torsoY + 24.5, torsoW, 3.2);
-      c.fillStyle = '#facc15'; c.fillRect(-2.2, torsoY + 24.3, 4.4, 3.6);
-      if (u.holster || u.vest) {
-        c.fillStyle = '#0f172a'; c.beginPath(); c.roundRect(torsoX + torsoW - 2, torsoY + 25.5, 4, 7.2, 1.5); c.fill();
-      }
-
-      const armTopY = torsoY + 2;
-      const lx = torsoX - 4.8;
-      const rx = torsoX + torsoW;
-      c.fillStyle = u.top || '#1e293b';
-      c.beginPath();
-      c.roundRect(lx, armTopY - swing * 0.25, 4.8, 17.5, 2.2);
-      c.roundRect(rx, armTopY + swing * 0.25, 4.8, 17.5, 2.2);
-      c.fill();
-      if (u.camo) {
-        drawRichCamoTexture(c, u.camo, lx, armTopY - swing * 0.25, 4.8, 17.5);
-        drawRichCamoTexture(c, u.camo, rx, armTopY + swing * 0.25, 4.8, 17.5);
-      }
+      // Шевроны РФ на рукавах
       if (u.chevronRf) {
-        drawSleeveChevronRf(c, lx + 2.4, armTopY + 3.2 - swing * 0.25);
-        drawSleeveChevronRf(c, rx + 2.4, armTopY + 3.2 + swing * 0.25);
-      }
-      if (u.medCross) {
-        c.fillStyle = '#dc2626';
-        c.fillRect(lx + 0.9, armTopY + 5.8 - swing * 0.25, 3, 1.1);
-        c.fillRect(lx + 1.8, armTopY + 4.9 - swing * 0.25, 1.1, 3);
-        c.fillRect(rx + 0.9, armTopY + 5.8 + swing * 0.25, 3, 1.1);
-        c.fillRect(rx + 1.8, armTopY + 4.9 + swing * 0.25, 1.1, 3);
+        const armY = torsoY + 5;
+        [-13.5, 13.5].forEach(sx => {
+          c.fillStyle = '#090d16'; c.fillRect(sx - 2.2, armY, 4.4, 5.8);
+          c.fillStyle = '#ffffff'; c.fillRect(sx - 1.5, armY + 0.8, 3, 1.1);
+          c.fillStyle = '#2563eb'; c.fillRect(sx - 1.5, armY + 1.9, 3, 1.1);
+          c.fillStyle = '#dc2626'; c.fillRect(sx - 1.5, armY + 3.0, 3, 1.1);
+        });
       }
 
-      c.fillStyle = u.vest ? '#0f172a' : skinCol;
-      c.beginPath();
-      c.arc(lx + 2.4, armTopY + 18.5 - swing * 0.25, 2.3, 0, Math.PI * 2);
-      c.arc(rx + 2.4, armTopY + 18.5 + swing * 0.25, 2.3, 0, Math.PI * 2);
-      c.fill();
-
+      // Воинское приветствие при команде «Отдай честь»
       const headY = -67 - bob;
-      c.fillStyle = skinCol;
-      c.fillRect(-2.5, torsoY - 3, 5, 4);
-
-      if (isFem && facing !== 'down') {
-        c.fillStyle = hairCol;
-        c.beginPath(); c.roundRect(-8.5, headY - 4, 17, 14, 5); c.fill();
+      if (ent.saluteTimer > 0) {
+        c.strokeStyle = u.top || '#1e293b';
+        c.lineWidth = 4;
+        c.beginPath(); c.moveTo(11, torsoY + 4); c.lineTo(15, headY - 2); c.lineTo(8, headY - 6); c.stroke();
       }
 
-      c.fillStyle = skinCol;
-      c.beginPath(); c.arc(0, headY, 8.2, 0, Math.PI * 2); c.fill();
-
-      if (facing === 'down') {
-        c.fillStyle = '#0f172a';
-        c.beginPath(); c.arc(-2.8, headY - 0.5, 1.1, 0, Math.PI * 2); c.arc(2.8, headY - 0.5, 1.1, 0, Math.PI * 2); c.fill();
-        if (isFem) {
-          c.fillStyle = '#e11d48';
-          c.beginPath(); c.ellipse(0, headY + 3.4, 1.7, 0.85, 0, 0, Math.PI * 2); c.fill();
-        }
-      }
-
-      c.fillStyle = hairCol;
-      c.beginPath(); c.arc(0, headY - 1.5, 8.4, Math.PI * 0.92, Math.PI * 2.08); c.fill();
-
+      // Головной убор
       if (u.hat && u.hat !== 'none') {
         if (u.hat.startsWith('peaked_')) {
           const crownCol = u.hat === 'peaked_white' ? '#ffffff' : (u.hat === 'peaked_army' ? '#3f4d34' : (u.hat === 'peaked_fsb' ? '#090d16' : '#172554'));
@@ -366,12 +245,6 @@
           c.fillStyle = '#05070c'; c.beginPath(); c.ellipse(0, headY - 5.2, 9.4, 2.1, 0, 0, Math.PI); c.fill();
           c.strokeStyle = '#facc15'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-8, headY - 5.6); c.lineTo(8, headY - 5.6); c.stroke();
           c.fillStyle = '#facc15'; c.beginPath(); c.ellipse(0, headY - 8.5, 1.8, 2.2, 0, 0, Math.PI * 2); c.fill();
-        } else if (u.hat.startsWith('pilotka_')) {
-          const pCol = u.hat === 'pilotka_army' ? '#3f4d34' : (u.hat === 'pilotka_fsb' ? '#090d16' : '#172554');
-          const pPip = u.hat === 'pilotka_fsb' ? '#2563eb' : (u.hat === 'pilotka_fsin' ? '#9f1239' : '#dc2626');
-          c.fillStyle = pCol; c.strokeStyle = pPip; c.lineWidth = 1;
-          c.beginPath(); c.moveTo(-8, headY - 5.5); c.lineTo(-5, headY - 11); c.lineTo(6, headY - 10); c.lineTo(8, headY - 5); c.closePath(); c.fill(); c.stroke();
-          c.fillStyle = '#facc15'; c.beginPath(); c.arc(4, headY - 7.5, 1.3, 0, Math.PI * 2); c.fill();
         } else if (u.hat === 'helmet_visor' || u.hat === 'helmet_army') {
           c.fillStyle = u.hat === 'helmet_army' ? '#36452b' : '#0f172a';
           c.beginPath(); c.arc(0, headY - 2.5, 10.2, Math.PI * 0.92, Math.PI * 2.08); c.fill();
@@ -382,12 +255,8 @@
         } else if (u.hat.startsWith('beret_')) {
           c.fillStyle = u.hat === 'beret_vdv' ? '#0284c7' : '#dc2626';
           c.beginPath(); c.ellipse(2, headY - 7.8, 10.2, 4.5, 0.22, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#facc15'; c.beginPath(); c.arc(-4.5, headY - 7.2, 1.5, 0, Math.PI * 2); c.fill();
-        } else if (u.hat === 'med_cap') {
-          c.fillStyle = '#0f766e'; c.beginPath(); c.roundRect(-8.5, headY - 9.5, 17, 5, [3, 3, 0, 0]); c.fill();
-          c.fillStyle = '#dc2626'; c.fillRect(-1.5, headY - 8.2, 3, 1); c.fillRect(-0.5, headY - 9.2, 1, 3);
-        } else if (u.hat.startsWith('cap_')) {
-          c.fillStyle = u.hat === 'cap_army' ? '#3f4d34' : (u.hat === 'cap_trk' ? '#1d4ed8' : '#172554');
+        } else if (u.hat.startsWith('cap_') || u.hat.startsWith('pilotka_')) {
+          c.fillStyle = u.hat.includes('army') ? '#3f4d34' : '#172554';
           c.beginPath(); c.arc(0, headY - 4.5, 9, Math.PI, 0); c.fill();
           c.fillRect(-8.5, headY - 5.2, 17, 2.2);
         }
@@ -395,53 +264,20 @@
 
       c.restore();
     }
-    const hoodSmokeParticles = [];
+    // 4. Возврат красивого детального 2.5D-рендера для ВСЕХ машин (и служебных, и трафика) + вмятины/дым
+    const hoodSmoke = [];
 
-    function drawVehicleDentsAndScratches(c, v, halfL, bodyH) {
-      const hp = v.health !== undefined ? v.health : 100;
-      if (hp > 70) return;
-
-      c.save();
-      c.fillStyle = 'rgba(0, 0, 0, 0.48)';
-      c.beginPath(); c.ellipse(halfL - 22, -bodyH + 11, 8.5, 3.8, 0.25, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(226, 232, 240, 0.72)';
-      c.lineWidth = 0.9;
-      c.beginPath();
-      c.moveTo(halfL - 30, -bodyH + 9); c.lineTo(halfL - 15, -bodyH + 13);
-      c.moveTo(halfL - 27, -bodyH + 13); c.lineTo(halfL - 17, -bodyH + 10);
-      c.stroke();
-
-      if (hp <= 45) {
-        c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-        c.beginPath(); c.ellipse(-6, -12, 11, 4.2, -0.15, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#cbd5e1';
-        c.lineWidth = 1.05;
-        c.beginPath();
-        c.moveTo(-18, -14); c.lineTo(7, -10);
-        c.moveTo(-15, -10); c.lineTo(4, -14);
-        c.stroke();
-      }
-      c.restore();
-    }
-
-    function drawPhotorealisticCarUnified(c, v) {
+    function drawRich25DVehicle(c, v) {
       const t = VL.time ? VL.time.elapsed : 0;
       const scr = VL.worldToScreen(v.x, v.y, 0);
       const s = scr.scale * 1.25;
       const dir = v.dir || 1;
       const airOffset = (v.airRideLevel || 0) * -4.5;
       const hp = v.health !== undefined ? v.health : 100;
+      const daylight = (VL.env && VL.env.daylight !== undefined) ? VL.env.daylight : 0.85;
 
-      if (hp <= 20 && Math.random() < 0.55) {
-        hoodSmokeParticles.push({
-          x: v.x + dir * 48 + (Math.random() - 0.5) * 14,
-          y: v.y - 16,
-          vx: (Math.random() - 0.5) * 16,
-          vy: -32 - Math.random() * 22,
-          size: 7 + Math.random() * 5,
-          life: 0.95,
-          maxLife: 0.95
-        });
+      if (hp <= 20 && Math.random() < 0.5) {
+        hoodSmoke.push({ x: v.x + dir * 48, y: v.y - 16, vx: (Math.random() - 0.5) * 14, vy: -32, size: 7, life: 0.9, maxLife: 0.9 });
       }
 
       const idLow = `${v.id || ''} ${v.name || ''} ${v.body || ''}`.toLowerCase();
@@ -450,14 +286,14 @@
       const isTruck = idLow.includes('камаз') || idLow.includes('урал') || idLow.includes('автозак') || idLow.includes('truck');
       const isCyber = idLow.includes('cybertruck');
 
-      const len = isTruck ? 194 : (isVan ? 178 : (isSuv ? 168 : 162));
+      const len = isTruck ? 196 : (isVan ? 180 : (isSuv ? 170 : 164));
       const halfL = len * 0.5;
       const bodyH = isTruck ? 32 : (isVan ? 34 : (isSuv ? 29 : 23.5));
       const roofH = isTruck ? 26 : (isVan ? 17 : (isSuv ? 21 : 16.5));
 
       const baseCol = v.color || '#1e293b';
-      const cleanHex = baseCol.replace('#', '');
-      const num = parseInt(cleanHex.length === 3 ? cleanHex.split('').map(x => x + x).join('') : cleanHex, 16) || 0x1e293b;
+      const hex = baseCol.replace('#', '');
+      const num = parseInt(hex.length === 3 ? hex.split('').map(x => x + x).join('') : hex, 16) || 0x1e293b;
       const r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
       const shade = (f) => `rgb(${Math.min(255, Math.round(r * f))}, ${Math.min(255, Math.round(g * f))}, ${Math.min(255, Math.round(b * f))})`;
 
@@ -465,16 +301,19 @@
       c.translate(scr.x, scr.y);
       c.scale(s * dir, s);
 
-      const sh = c.createRadialGradient(0, 7, 10, 0, 7, halfL + 22);
-      sh.addColorStop(0, 'rgba(2, 4, 9, 0.88)'); sh.addColorStop(1, 'rgba(2, 4, 9, 0)');
-      c.fillStyle = sh; c.beginPath(); c.ellipse(0, 7, halfL + 20, 25, 0, 0, Math.PI * 2); c.fill();
+      // Объёмная контактная тень
+      const sh = c.createRadialGradient(0, 7, 10, 0, 7, halfL + 24);
+      sh.addColorStop(0, 'rgba(2, 4, 9, 0.9)'); sh.addColorStop(1, 'rgba(2, 4, 9, 0)');
+      c.fillStyle = sh; c.beginPath(); c.ellipse(0, 7, halfL + 22, 26, 0, 0, Math.PI * 2); c.fill();
 
       c.save();
       c.translate(0, airOffset);
 
+      // Многоступенчатый металлический градиент кузова
       const cGrad = c.createLinearGradient(0, -bodyH - roofH, 0, 4);
-      cGrad.addColorStop(0, shade(1.85)); cGrad.addColorStop(0.25, shade(1.25));
-      cGrad.addColorStop(0.5, baseCol); cGrad.addColorStop(0.85, shade(0.9)); cGrad.addColorStop(1, '#04060a');
+      cGrad.addColorStop(0, shade(1.95)); cGrad.addColorStop(0.22, shade(1.32));
+      cGrad.addColorStop(0.48, baseCol); cGrad.addColorStop(0.52, shade(0.76));
+      cGrad.addColorStop(0.84, shade(0.92)); cGrad.addColorStop(1, '#04060a');
 
       c.fillStyle = cGrad;
       c.strokeStyle = '#060911'; c.lineWidth = 1.6;
@@ -497,8 +336,10 @@
         c.beginPath(); c.moveTo(-halfL, 2); c.lineTo(-halfL + 4, -bodyH); c.lineTo(roofBack, -bodyH - roofH); c.lineTo(halfL - 46, -bodyH - roofH); c.lineTo(halfL - 25, -bodyH); c.lineTo(halfL - 2, -bodyH + 3); c.lineTo(halfL, 2); c.closePath(); c.fill(); c.stroke();
         c.fillStyle = v.tint ? '#020408' : 'rgba(30, 41, 59, 0.62)';
         c.beginPath(); c.moveTo(roofBack - 4, -bodyH - 1); c.lineTo(roofBack + 4, -bodyH - roofH + 3.5); c.lineTo(halfL - 48, -bodyH - roofH + 3.5); c.lineTo(halfL - 29, -bodyH - 1); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(226, 232, 240, 0.55)'; c.lineWidth = 0.9; c.stroke();
       }
 
+      // Водитель в салоне
       if (!v.tint) {
         const drvX = isTruck ? halfL - 25 : (isVan ? halfL - 48 : 10);
         const headY = isTruck ? -bodyH - roofH + 12 : (isVan ? -bodyH - roofH + 11 : -bodyH - 9);
@@ -506,32 +347,87 @@
         c.fillStyle = '#f1c6a7'; c.beginPath(); c.arc(drvX, headY, 3.6, 0, Math.PI * 2); c.fill();
       }
 
+      // Решётка радиатора, номер, зеркала, ручки дверей и ливрея
       c.fillStyle = '#090d16'; c.fillRect(halfL - 4.5, -bodyH + 7, 4.5, 9);
       c.fillStyle = '#ffffff'; c.fillRect(halfL - 1.2, -6.5, 3.2, 5);
       c.fillStyle = '#f8fafc'; c.fillRect(-16, -bodyH + 6.5, 8, 2.2); c.fillRect(14, -bodyH + 6.5, 8, 2.2);
+      c.fillStyle = baseCol; c.beginPath(); c.roundRect(halfL - 37, -bodyH - 4.8, 7, 4.8, 2); c.fill();
       c.fillStyle = '#dc2626'; c.fillRect(-halfL, -bodyH + 4, 5.5, 6);
-      c.fillStyle = (v.engineOn && v.lightsMode > 0) ? '#ffffff' : '#cbd5e1';
-      c.fillRect(halfL - 8, -bodyH + 4, 8, 4.5);
+      c.fillStyle = (v.engineOn && v.lightsMode > 0) ? '#ffffff' : '#cbd5e1'; c.fillRect(halfL - 8, -bodyH + 4, 8, 4.5);
 
       if (v.stripe) { c.fillStyle = v.stripe; c.fillRect(-halfL + 6, -13.5, len - 12, 4.8); }
       if (v.isMedical) { c.fillStyle = '#dc2626'; c.fillRect(-halfL + 16, -27, 12, 3.5); c.fillRect(-halfL + 20.2, -31.2, 3.5, 12); }
+
+      if (v.liveryText) {
+        c.save(); c.scale(dir, 1);
+        c.font = '900 8.5px "Arial Black", sans-serif'; c.textAlign = 'center';
+        c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,0.85)'; c.strokeText(v.liveryText, 0, -17);
+        c.fillStyle = v.liveryColor || '#ffffff'; c.fillText(v.liveryText, 0, -17);
+        c.restore();
+      }
+
+      // Люстра на крыше
+      if (v.beacon && v.beacon !== 'none') {
+        const roofY = -bodyH - roofH;
+        const isRB = v.beacon === 'rb_bar';
+        const pulse = Math.sin(t * 16) > 0;
+        c.fillStyle = '#0f172a'; c.fillRect(-14, roofY - 2, 28, 2);
+        c.fillStyle = v.lightbarOn ? (pulse ? '#38bdf8' : '#1e3a8a') : '#1d4ed8';
+        c.beginPath(); c.roundRect(-16, roofY - 6.5, 16, 4.8, 2); c.fill();
+        c.fillStyle = v.lightbarOn ? (!pulse ? (isRB ? '#f87171' : '#38bdf8') : (isRB ? '#7f1d1d' : '#1e3a8a')) : (isRB ? '#b91c1c' : '#1d4ed8');
+        c.beginPath(); c.roundRect(0, roofY - 6.5, 16, 4.8, 2); c.fill();
+      }
 
       if (v.hazardOn && Math.sin(t * 10) > 0) {
         c.fillStyle = '#f59e0b';
         c.beginPath(); c.arc(halfL - 3, -bodyH + 10, 3.4, 0, Math.PI * 2); c.arc(-halfL + 2, -bodyH + 10, 3.4, 0, Math.PI * 2); c.fill();
       }
 
-      drawVehicleDentsAndScratches(c, v, halfL, bodyH);
+      // Вмятины и металлические царапины при HP <= 70%
+      if (hp <= 70) {
+        c.fillStyle = 'rgba(0,0,0,0.45)';
+        c.beginPath(); c.ellipse(halfL - 22, -bodyH + 11, 8.5, 3.8, 0.25, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(226,232,240,0.75)'; c.lineWidth = 0.9;
+        c.beginPath(); c.moveTo(halfL - 30, -bodyH + 9); c.lineTo(halfL - 15, -bodyH + 13); c.stroke();
+      }
 
       c.restore();
+
+      // Многоспицевые диски и суппорты
       const wheelR = isTruck ? 16 : (isSuv ? 15 : 13.5);
       [-halfL + 28, halfL - 28].forEach(wx => {
         c.fillStyle = '#030508'; c.beginPath(); c.arc(wx, 4, wheelR + 3, Math.PI, 0); c.fill();
         c.fillStyle = '#11141a'; c.beginPath(); c.arc(wx, 5, wheelR, 0, Math.PI * 2); c.fill();
         c.strokeStyle = '#e2e8f0'; c.lineWidth = 2; c.beginPath(); c.arc(wx, 5, wheelR * 0.64, 0, Math.PI * 2); c.stroke();
+        c.save(); c.translate(wx, 5); c.rotate(v.wheelAngle || 0);
+        c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.3;
+        for (let k = 0; k < 5; k++) { const a = (k * Math.PI * 2) / 5; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * wheelR * 0.6, Math.sin(a) * wheelR * 0.6); c.stroke(); }
+        c.restore();
       });
+
+      // Ночной свет фар и мигалок (lighter)
+      if (daylight < 0.65) {
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        if (v.engineOn && v.lightsMode > 0) {
+          const bLen = v.lightsMode === 2 ? 320 : 210;
+          const bGrad = c.createLinearGradient(halfL, -14, halfL + bLen, -4);
+          bGrad.addColorStop(0, 'rgba(255,255,240,0.65)'); bGrad.addColorStop(1, 'rgba(56,189,248,0)');
+          c.fillStyle = bGrad;
+          c.beginPath(); c.moveTo(halfL, -18); c.lineTo(halfL + bLen, -48); c.lineTo(halfL + bLen, 22); c.lineTo(halfL, -8); c.closePath(); c.fill();
+        }
+        if (v.lightbarOn && v.beacon && v.beacon !== 'none') {
+          const isRed = v.beacon === 'rb_bar' && Math.sin(t * 16) <= 0;
+          const aura = c.createRadialGradient(0, -45, 2, 0, -45, 65);
+          aura.addColorStop(0, isRed ? 'rgba(255,80,80,0.9)' : 'rgba(80,210,255,0.9)'); aura.addColorStop(1, 'rgba(0,0,0,0)');
+          c.fillStyle = aura; c.beginPath(); c.arc(0, -45, 65, 0, Math.PI * 2); c.fill();
+        }
+        c.restore();
+      }
+
       c.restore();
 
+      // Госномер
       c.save(); c.translate(scr.x, scr.y); c.scale(s, s);
       const topY = -bodyH - roofH - 13 + airOffset;
       const isPol = !!v.policePlate;
@@ -541,130 +437,28 @@
       c.fillText(v.plate || 'В100ОР 25', 0, topY - 2);
       c.restore();
     }
-    function drawDetailedPedestrians(c) {
-      const peds = VL.trafficPedestrians || [];
-      for (let i = 0; i < peds.length; i++) {
-        const ped = peds[i];
-        const scr = VL.worldToScreen(ped.x, ped.y, 0);
-        const s = scr.scale * 1.22;
-        const bob = Math.abs(Math.sin(ped.walkCycle || 0)) * 2.1;
-        const swing = Math.sin(ped.walkCycle || 0) * 5;
-        const isFem = !!ped.isFemale;
-
-        c.save();
-        c.translate(scr.x, scr.y);
-        c.scale(s, s);
-
-        c.fillStyle = 'rgba(0,0,0,0.38)';
-        c.beginPath(); c.ellipse(0, 2, 11.5, 4.5, 0, 0, Math.PI * 2); c.fill();
-
-        if (isFem && ped.skirt) {
-          c.fillStyle = ped.skinTone;
-          c.beginPath();
-          c.roundRect(-6.2, -22 + swing * 0.2, 5.2, 18, 2);
-          c.roundRect(1.0, -22 - swing * 0.2, 5.2, 18, 2);
-          c.fill();
-          c.fillStyle = ped.pants;
-          c.beginPath(); c.roundRect(-8.5, -28, 17, 11, [2, 2, 4, 4]); c.fill();
-        } else {
-          c.fillStyle = ped.pants;
-          c.beginPath();
-          c.roundRect(-7, -26 + swing * 0.25, 6, 23, 2);
-          c.roundRect(1, -26 - swing * 0.25, 6, 23, 2);
-          c.fill();
-        }
-
-        c.fillStyle = isFem ? '#be123c' : '#090d16';
-        c.beginPath();
-        c.roundRect(-7.2, -4 + swing * 0.12, 6.2, 4.5, 1.5);
-        c.roundRect(1, -4 - swing * 0.12, 6.2, 4.5, 1.5);
-        c.fill();
-
-        const torsoW = isFem ? 17.5 : 20;
-        c.fillStyle = ped.top;
-        c.beginPath(); c.roundRect(-torsoW * 0.5, -51 - bob, torsoW, 25, 4); c.fill();
-
-        c.beginPath();
-        c.roundRect(-torsoW * 0.5 - 3.6, -49 - bob - swing * 0.2, 3.6, 16, 1.8);
-        c.roundRect(torsoW * 0.5, -49 - bob + swing * 0.2, 3.6, 16, 1.8);
-        c.fill();
-
-        if (isFem && ped.bag) {
-          c.strokeStyle = ped.bag; c.lineWidth = 1.2;
-          c.beginPath(); c.moveTo(-6, -50 - bob); c.lineTo(7, -34 - bob); c.stroke();
-          c.fillStyle = ped.bag;
-          c.beginPath(); c.roundRect(5, -35 - bob, 5.5, 4.5, 1.5); c.fill();
-        }
-
-        const headY = -61 - bob;
-        if (isFem) {
-          c.fillStyle = ped.hair;
-          if (ped.hairStyle === 'long') {
-            c.beginPath(); c.roundRect(-8.5, headY - 4, 17, 17, 5); c.fill();
-          } else if (ped.hairStyle === 'ponytail') {
-            c.beginPath(); c.arc(7.5, headY - 2, 4.5, 0, Math.PI * 2); c.fill();
-          }
-        }
-
-        c.fillStyle = ped.skinTone;
-        c.beginPath(); c.arc(0, headY, 7.6, 0, Math.PI * 2); c.fill();
-
-        c.fillStyle = '#0f172a';
-        c.beginPath(); c.arc(-2.5, headY - 0.5, 1, 0, Math.PI * 2); c.arc(2.5, headY - 0.5, 1, 0, Math.PI * 2); c.fill();
-        if (isFem) {
-          c.fillStyle = '#e11d48';
-          c.beginPath(); c.ellipse(0, headY + 3.2, 1.6, 0.8, 0, 0, Math.PI * 2); c.fill();
-        }
-
-        c.fillStyle = ped.hair;
-        c.beginPath(); c.arc(0, headY - 1.5, 7.9, Math.PI * 0.9, Math.PI * 2.1); c.fill();
-        if (!isFem && ped.cap) {
-          c.fillStyle = ped.cap;
-          c.beginPath(); c.arc(0, headY - 3, 8.1, Math.PI, 0); c.fill();
-          c.fillRect(-8, headY - 3.5, 16, 2);
-        }
-
-        c.restore();
-      }
-    }
 
     VL.registerLayer('entities', (c) => {
       const list = [];
       if (VL.player && !VL.player.inVehicle) list.push(VL.player);
       const npcs = VL.npcs || [];
-      for (let i = 0; i < npcs.length; i++) {
-        if (npcs[i] && !npcs[i].inVehicle) list.push(npcs[i]);
-      }
+      for (let i = 0; i < npcs.length; i++) if (npcs[i] && !npcs[i].inVehicle) list.push(npcs[i]);
       list.sort((a, b) => a.y - b.y);
-      for (let i = 0; i < list.length; i++) drawFullCharacterWithUniform(c, list[i]);
+      for (let i = 0; i < list.length; i++) drawNativeSkeletonUniformDetails(c, list[i]);
     }, 51);
 
     VL.registerLayer('entities', (c) => {
-      drawDetailedPedestrians(c);
-
       const allCars = [...(VL.fractionVehicles || []), ...(VL.trafficVehicles || [])];
       allCars.sort((a, b) => a.y - b.y);
-      for (let i = 0; i < allCars.length; i++) {
-        drawPhotorealisticCarUnified(c, allCars[i]);
-      }
+      for (let i = 0; i < allCars.length; i++) drawRich25DVehicle(c, allCars[i]);
 
-      const dt = 0.016;
-      for (let i = hoodSmokeParticles.length - 1; i >= 0; i--) {
-        const pt = hoodSmokeParticles[i];
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.size += dt * 14;
-        pt.life -= dt;
-        if (pt.life <= 0) {
-          hoodSmokeParticles.splice(i, 1);
-          continue;
-        }
+      for (let i = hoodSmoke.length - 1; i >= 0; i--) {
+        const pt = hoodSmoke[i];
+        pt.x += pt.vx * 0.016; pt.y += pt.vy * 0.016; pt.size += 0.22; pt.life -= 0.016;
+        if (pt.life <= 0) { hoodSmoke.splice(i, 1); continue; }
         const scr = VL.worldToScreen(pt.x, pt.y, 0);
-        const ratio = pt.life / pt.maxLife;
-        c.save();
-        c.fillStyle = `rgba(30, 35, 42, ${(ratio * 0.65).toFixed(2)})`;
-        c.beginPath(); c.arc(scr.x, scr.y, pt.size * scr.scale, 0, Math.PI * 2); c.fill();
-        c.restore();
+        c.save(); c.fillStyle = `rgba(30,35,42,${(pt.life / pt.maxLife * 0.6).toFixed(2)})`;
+        c.beginPath(); c.arc(scr.x, scr.y, pt.size * scr.scale, 0, Math.PI * 2); c.fill(); c.restore();
       }
 
       const bubbles = VL.trafficReactionBubbles || [];
@@ -673,11 +467,8 @@
         if (!b.car) continue;
         const scr = VL.worldToScreen(b.car.x, b.car.y, 0);
         const s = scr.scale * 1.25;
-        c.save();
-        c.translate(scr.x, scr.y - 74 * s);
-        c.scale(s, s);
-        c.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        c.strokeStyle = '#ef4444'; c.lineWidth = 1.4;
+        c.save(); c.translate(scr.x, scr.y - 74 * s); c.scale(s, s);
+        c.fillStyle = 'rgba(15, 23, 42, 0.92)'; c.strokeStyle = '#ef4444'; c.lineWidth = 1.4;
         c.beginPath(); c.roundRect(-46, -15, 92, 22, 11); c.fill(); c.stroke();
         c.font = '900 10px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffffff';
         c.fillText(`${b.emoji} ${b.text}`, 0, -1);
