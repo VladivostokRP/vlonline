@@ -2,7 +2,7 @@
   'use strict';
 
   VL.registerModule('crmp_ultra_vehicles_and_hud', function (VL) {
-    // 1. Зачистка старых слоёв рендера транспорта, чтобы работал только единый ультра-рендер для всех текущих и будущих авто
+    // 1. Зачистка всех старых слоёв рендера машин, чтобы работал только единый ультра-рендер
     if (VL._layers && Array.isArray(VL._layers.entities)) {
       VL._layers.entities = VL._layers.entities.filter(l => ![44, 45, 46, 46.5, 46.8, 49.5, 55, 56].includes(l.priority));
     }
@@ -19,11 +19,12 @@
 
     function getHalfSize(v) {
       const b = (v && (v.body || v.bodyStyle)) || 'sedan';
-      if (b === 'moto') return { hw: 36, hh: 12 };
+      if (b === 'moto') return { hw: 38, hh: 12 };
       if (b === 'tank') return { hw: 86, hh: 22 };
-      if (b === 'truck' || b === 'truck_2axle' || b === 'truck_army' || b === 'bus') return { hw: 94, hh: 21 };
-      if (b === 'minibus' || b === 'buhanka' || b === 'limo') return { hw: 86, hh: 19 };
-      return { hw: 76, hh: 18 };
+      if (b === 'truck' || b === 'truck_army' || b === 'bus') return { hw: 96, hh: 21 };
+      if (b === 'truck_2axle' || b === 'minibus' || b === 'limo') return { hw: 88, hh: 19 };
+      if (b === 'buhanka' || b === 'g_wagon') return { hw: 70, hh: 18 };
+      return { hw: 78, hh: 18 };
     }
 
     VL.on('input:keydown', (e) => {
@@ -230,7 +231,7 @@
       }
     });
 
-    // 2. Вращение крутилок кондиционера колёсиком мыши + поворот метки на шайбе + звук щелчка реле
+    // 2. Вращение шайб кондиционера колёсиком мыши + поворот метки + щелчок реле
     let relayAudioCtx = null;
     function playRelayClickSound() {
       try {
@@ -277,7 +278,6 @@
       }
     }
 
-    // Делегирование колёсика мыши и щелчка реле на шайбах климат-контроля
     window.addEventListener('wheel', (e) => {
       const dial = e.target && e.target.closest && e.target.closest('#vl-dial-temp, #vl-dial-fan');
       if (!dial) return;
@@ -301,12 +301,10 @@
 
     window.addEventListener('pointermove', () => {
       const veh = VL.player && VL.player.inVehicle;
-      if (veh && document.getElementById('vl-dial-temp')) {
-        updateClimateDialsVisual(veh);
-      }
+      if (veh && document.getElementById('vl-dial-temp')) updateClimateDialsVisual(veh);
     });
 
-    // 3. Новый фотореалистичный спидометр со стрелками бензобака, состояния двигателя (HP) и значком Check Engine
+    // 3. Фотореалистичный спидометр со стрелками бензобака, двигателя (HP) и значком Check Engine
     const spBox = document.getElementById('vl-speedo-hud');
     if (spBox) {
       spBox.style.width = '286px';
@@ -330,8 +328,7 @@
       for (let i = 0; i <= 10; i++) {
         const f = i / 10;
         const a = startA + f * (endA - startA);
-        const isWarn = f <= 0.25;
-        ctx.strokeStyle = isWarn ? '#ef4444' : (f <= ratio ? accentCol : 'rgba(255,255,255,0.22)');
+        ctx.strokeStyle = f <= 0.25 ? '#ef4444' : (f <= ratio ? accentCol : 'rgba(255,255,255,0.22)');
         ctx.lineWidth = i % 5 === 0 ? 2 : 1.1;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6));
@@ -341,13 +338,9 @@
 
       ctx.font = '900 7.5px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#ef4444';
-      ctx.fillText(lowLabel, cx - r * 0.56, cy + r * 0.55);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(highLabel, cx + r * 0.56, cy + r * 0.55);
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '800 6.5px sans-serif';
-      ctx.fillText(labelTop, cx, cy - r * 0.36);
+      ctx.fillStyle = '#ef4444'; ctx.fillText(lowLabel, cx - r * 0.56, cy + r * 0.55);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillText(highLabel, cx + r * 0.56, cy + r * 0.55);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '800 6.5px sans-serif'; ctx.fillText(labelTop, cx, cy - r * 0.36);
 
       const clamped = Math.max(0, Math.min(1, ratio));
       const needleA = startA + clamped * (endA - startA);
@@ -355,14 +348,9 @@
       ctx.lineWidth = 2;
       ctx.shadowColor = '#ef4444';
       ctx.shadowBlur = 6;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(needleA) * (r - 5), cy + Math.sin(needleA) * (r - 5));
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(needleA) * (r - 5), cy + Math.sin(needleA) * (r - 5)); ctx.stroke();
       ctx.shadowBlur = 0;
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
     function drawCrmpPhotoSpeedometer(veh) {
@@ -451,8 +439,8 @@
       }
     }
 
-    // 4. Универсальная художественная векторная каллиграфия для АБСОЛЮТНО ВСЕХ надписей на машинах (текущих и будущих)
-    function drawUniversalArtisticLiveryText(c, v, dir, isDamaged, yPos = -18) {
+    // 4. Универсальная векторная каллиграфия для АБСОЛЮТНО ВСЕХ надписей на машинах (текущих и будущих)
+    function drawUniversalArtisticLiveryText(c, v, dir, isDamaged, yPos = -17) {
       const text = (v.sideText || v.hoodText || '').trim();
       if (!text) return;
 
@@ -509,33 +497,27 @@
         strokeCol = '#1b2415';
         wingCol = '#dc2626';
       } else {
-        // Для любых будущих кастомных надписей
         fillMain = '#38bdf8';
         fillTop = '#e0f2fe';
         strokeCol = '#090d16';
         wingCol = '#38bdf8';
       }
 
-      // Динамический наклон вперёд в стиле гоночной / ведомственной графики CRMP
       c.transform(1, 0, -0.24, 1, 0, 0);
-      const fontSize = text.length > 16 ? 5.8 : (text.length > 10 ? 7.0 : 8.6);
+      const fontSize = text.length > 16 ? 5.6 : (text.length > 10 ? 6.8 : 8.4);
       c.font = `900 ${fontSize}px "Arial Black", "Segoe UI", sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
 
       const textW = c.measureText(text).width;
-
-      // Объёмная тень под буквами
       c.fillStyle = 'rgba(0, 0, 0, 0.72)';
       c.fillText(text, -2.0, yPos + 1.0);
 
-      // Чёткий контрастный контур вокруг каждой буквы
       c.lineJoin = 'round';
       c.lineWidth = 2.2;
       c.strokeStyle = strokeCol;
       c.strokeText(text, -3, yPos);
 
-      // Двухцветный металлический градиент внутри букв
       const tGrad = c.createLinearGradient(0, yPos - fontSize * 0.55, 0, yPos + fontSize * 0.55);
       tGrad.addColorStop(0, fillTop);
       tGrad.addColorStop(0.55, fillMain);
@@ -543,7 +525,6 @@
       c.fillStyle = tGrad;
       c.fillText(text, -3, yPos);
 
-      // Динамические аэродинамические полосы-крылья по бокам любой надписи
       if (!isDamaged && wingCol) {
         const wingStart = textW * 0.5 + 4;
         c.fillStyle = wingCol;
@@ -555,7 +536,7 @@
 
       c.restore();
     }
-    // 5. Фотореалистичный 2.5D-рендер для ВСЕХ текущих и будущих моделей транспорта
+    // 5. Индивидуальные габариты и паспорта кузовов для ВСЕХ машин (текущих и будущих)
     function hexToRgb(hex) {
       const clean = (hex || '#1e293b').replace('#', '');
       const num = parseInt(clean.length === 3 ? clean.split('').map(x => x + x).join('') : clean, 16);
@@ -568,29 +549,53 @@
       return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
     }
 
-    function getBrandStyle(v) {
+    function getVehicleBlueprint(v) {
       const s = `${v.id || ''} ${v.name || ''} ${v.body || ''} ${v.bodyStyle || ''}`.toLowerCase();
-      if (s.includes('bmw') || s.includes('бмв')) return 'bmw';
-      if (s.includes('r8') || s.includes('supercar')) return 'audi_r8';
-      if (s.includes('audi') || s.includes('ауди')) return 'audi_sedan';
-      if (s.includes('granta') || s.includes('гранта') || s.includes('vesta') || s.includes('веста') || s.includes('octavia') || s.includes('октавия')) return 'liftback_curved';
-      if (s.includes('niva') || s.includes('нива') || s.includes('crossover') || s.includes('gle') || s.includes('explorer')) return 'crossover_curved';
-      if (s.includes('aurus') || s.includes('maybach') || s.includes('rolls') || s.includes('s-class') || s.includes('w222') || s.includes('limo')) return 'luxury_curved';
-      if (s.includes('camry') || s.includes('камри') || s.includes('sedan')) return 'sedan_curved';
-      if (s.includes('patriot') || s.includes('уаз') || s.includes('gelik') || s.includes('g63') || s.includes('g_wagon')) return 'g_suv';
-      if (s.includes('cruiser') || s.includes('lc200') || s.includes('lc300') || s.includes('suv')) return 'lux_suv';
-      if (s.includes('buhanka') || s.includes('буханка')) return 'buhanka';
-      if (s.includes('sprinter') || s.includes('transit') || s.includes('gazel') || s.includes('газель') || s.includes('multivan') || s.includes('minibus') || s.includes('minivan')) return 'van_curved';
-      if (s.includes('armored') || s.includes('тигр') || s.includes('патруль')) return 'armored';
-      if (s.includes('truck') || s.includes('камаз') || s.includes('урал') || s.includes('газ-3309') || s.includes('автозак')) return 'truck';
-      if (s.includes('bus') || s.includes('паз')) return 'bus';
-      if (s.includes('cybertruck')) return 'cybertruck';
-      if (s.includes('tank') || s.includes('т-34')) return 'tank';
-      if (s.includes('moto') || s.includes('мото')) return 'moto';
-      return 'sedan_curved';
+      if (s.includes('tank') || s.includes('т-34')) return { style: 'tank', len: 174, bodyH: 22, roofH: 22, wheelR: 11, heavy: true };
+      if (s.includes('moto') || s.includes('мото')) return { style: 'moto', len: 82, bodyH: 20, roofH: 0, wheelR: 14, heavy: false };
+      if (s.includes('cybertruck')) return { style: 'cybertruck', len: 172, bodyH: 26, roofH: 22, wheelR: 15, heavy: true };
+      if (s.includes('bus') || s.includes('паз')) return { style: 'bus', len: 186, bodyH: 48, roofH: 0, wheelR: 15, heavy: true };
+      if (s.includes('газ-3309') || s.includes('gaz3309') || s.includes('truck_2axle')) return { style: 'truck_2axle', len: 176, bodyH: 31, roofH: 25, wheelR: 15.5, heavy: true };
+      if (s.includes('truck') || s.includes('камаз') || s.includes('урал') || s.includes('автозак')) return { style: 'truck_3axle', len: 198, bodyH: 32, roofH: 26, wheelR: 16.5, heavy: true };
+      if (s.includes('buhanka') || s.includes('буханка')) return { style: 'buhanka', len: 138, bodyH: 33, roofH: 15, wheelR: 14, heavy: true };
+      if (s.includes('sprinter') || s.includes('transit') || s.includes('gazel') || s.includes('газель') || s.includes('multivan') || s.includes('minibus') || s.includes('minivan')) {
+        return { style: 'van_sprinter', len: 178, bodyH: 34, roofH: 17, wheelR: 14, heavy: false };
+      }
+      if (s.includes('patriot') || s.includes('уаз') || s.includes('niva') || s.includes('нива')) {
+        return { style: 'short_suv', len: 136, bodyH: 27, roofH: 20, wheelR: 14.5, heavy: true };
+      }
+      if (s.includes('gelik') || s.includes('g63') || s.includes('g_wagon')) {
+        return { style: 'g_wagon', len: 146, bodyH: 28, roofH: 21, wheelR: 15, heavy: true };
+      }
+      if (s.includes('armored') || s.includes('тигр') || s.includes('патруль')) {
+        return { style: 'armored', len: 168, bodyH: 30, roofH: 20, wheelR: 16, heavy: true };
+      }
+      if (s.includes('cruiser') || s.includes('lc200') || s.includes('lc300') || s.includes('komendant') || s.includes('explorer') || s.includes('gle') || s.includes('suv')) {
+        return { style: 'full_suv', len: 176, bodyH: 29, roofH: 21, wheelR: 15, heavy: true };
+      }
+      if (s.includes('r8') || s.includes('supercar')) {
+        return { style: 'audi_r8', len: 154, bodyH: 19, roofH: 13.5, wheelR: 13.5, heavy: false };
+      }
+      if (s.includes('bmw') || s.includes('бмв')) {
+        return { style: 'bmw_sport', len: 164, bodyH: 23, roofH: 16, wheelR: 13.5, heavy: false };
+      }
+      if (s.includes('audi') || s.includes('ауди')) {
+        return { style: 'audi_sedan', len: 164, bodyH: 23, roofH: 16, wheelR: 13.5, heavy: false };
+      }
+      if (s.includes('granta') || s.includes('гранта') || s.includes('vesta') || s.includes('octavia') || s.includes('октавия')) {
+        return { style: 'compact_liftback', len: 148, bodyH: 23, roofH: 16.5, wheelR: 13, heavy: false };
+      }
+      if (s.includes('limo') || s.includes('limousine')) {
+        return { style: 'limo_long', len: 198, bodyH: 24, roofH: 16.5, wheelR: 14, heavy: false };
+      }
+      if (s.includes('aurus') || s.includes('maybach') || s.includes('rolls') || s.includes('s-class') || s.includes('w222')) {
+        return { style: 'luxury_sedan', len: 176, bodyH: 24, roofH: 16.5, wheelR: 14, heavy: false };
+      }
+      return { style: 'business_sedan', len: 164, bodyH: 23.5, roofH: 16.5, wheelR: 13.5, heavy: false };
     }
 
-    function drawCabinPeople(c, v, driverX, passX, seatY, isVan) {
+    // Отрисовка водителя и пассажиров строго внутри высоты остекления (голова не вылезает на крышу)
+    function drawCabinPeople(c, v, driverX, passX, floorY, maxHeadTopY, isVan) {
       if (v.tint) return;
       const occs = [];
       if (VL.player && VL.player.inVehicle === v) occs.push({ ent: VL.player, x: driverX, drv: true });
@@ -602,14 +607,21 @@
         if (n.inVehicle === v || (n.inVehicle === true && Math.hypot(n.x - v.x, n.y - v.y) < 95)) {
           occs.push({ ent: n, x: passX - pOff, drv: false });
           pOff += isVan ? 18 : 14;
-          if (occs.length >= (isVan ? 4 : 2)) break;
+          if (occs.length >= (isVan ? 3 : 2)) break;
         }
       }
 
+      const headY = maxHeadTopY + 5.5;
+      const shoulderY = headY + 4.2;
+
       c.fillStyle = '#1e293b';
-      c.beginPath(); c.roundRect(driverX - 5, seatY - 12, 3.5, 7, 1.5); c.roundRect(passX - 5, seatY - 12, 3.5, 7, 1.5); c.fill();
-      c.strokeStyle = '#090d16'; c.lineWidth = 1.8;
-      c.beginPath(); c.moveTo(driverX + 8, seatY - 2); c.lineTo(driverX + 5, seatY - 9); c.stroke();
+      c.beginPath();
+      c.roundRect(driverX - 5, headY - 1, 3.2, Math.max(4, floorY - headY), 1.4);
+      c.roundRect(passX - 5, headY - 1, 3.2, Math.max(4, floorY - headY), 1.4);
+      c.fill();
+
+      c.strokeStyle = '#090d16'; c.lineWidth = 1.7;
+      c.beginPath(); c.moveTo(driverX + 7.5, floorY - 1); c.lineTo(driverX + 4.5, shoulderY - 1); c.stroke();
 
       for (let i = 0; i < occs.length; i++) {
         const { ent, x: ox, drv } = occs[i];
@@ -618,19 +630,19 @@
         const hairCol = (ent.appearance && ent.appearance.hairColor) || '#2c1b12';
 
         c.fillStyle = topCol;
-        c.beginPath(); c.roundRect(ox - 4.5, seatY - 7, 9, 8, [3, 3, 0, 0]); c.fill();
+        c.beginPath(); c.roundRect(ox - 4.2, shoulderY, 8.4, Math.max(3, floorY - shoulderY), [3, 3, 0, 0]); c.fill();
         if (drv) {
-          c.strokeStyle = topCol; c.lineWidth = 2.6;
-          c.beginPath(); c.moveTo(ox + 1, seatY - 5); c.lineTo(ox + 7, seatY - 6); c.stroke();
+          c.strokeStyle = topCol; c.lineWidth = 2.4;
+          c.beginPath(); c.moveTo(ox + 1, shoulderY + 1.5); c.lineTo(ox + 6.5, shoulderY + 0.5); c.stroke();
         }
         c.fillStyle = skinCol;
-        c.beginPath(); c.arc(ox + 0.5, seatY - 11.5, 4.2, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(ox + 0.4, headY, 3.8, 0, Math.PI * 2); c.fill();
         if (ent.activeUniform && ent.activeUniform.hat && ent.activeUniform.hat !== 'none') {
           c.fillStyle = '#0f172a';
-          c.beginPath(); c.ellipse(ox + 0.8, seatY - 14.8, 6.2, 2.2, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(ox + 0.6, headY - 2.8, 5.5, 1.8, 0, 0, Math.PI * 2); c.fill();
         } else {
           c.fillStyle = hairCol;
-          c.beginPath(); c.arc(ox, seatY - 12.2, 4.5, Math.PI * 0.75, Math.PI * 2.15); c.fill();
+          c.beginPath(); c.arc(ox, headY - 0.6, 4.1, Math.PI * 0.75, Math.PI * 2.15); c.fill();
         }
       }
     }
@@ -676,21 +688,19 @@
     }
     function drawBrandGrilleAndPlate(c, v, style, halfL, bodyH, isDamaged) {
       c.save();
-      // Нижний спортивный бампер / сплиттер
       c.fillStyle = isDamaged ? '#09090b' : '#0a0e16';
       c.beginPath(); c.roundRect(halfL - 5.5, -7, 7, 7.5, [1, 3.5, 3.5, 1]); c.fill();
 
-      const gTop = -bodyH + 8.5;
-      const gH = (style.includes('suv') || style === 'van_curved' || style === 'truck') ? 11 : 8.5;
+      const isTall = style.includes('suv') || style === 'g_wagon' || style === 'van_sprinter' || style.startsWith('truck') || style === 'armored';
+      const gTop = -bodyH + (isTall ? 9 : 7.5);
+      const gH = isTall ? 11 : 8;
       const gW = 4.4;
 
-      // Фирменная решётка радиатора по марке
       c.fillStyle = '#06090f';
-      c.strokeStyle = isDamaged ? '#334155' : (style === 'luxury_curved' ? '#facc15' : '#e2e8f0');
-      c.lineWidth = style === 'luxury_curved' ? 1.4 : 1.05;
+      c.strokeStyle = isDamaged ? '#334155' : (style === 'luxury_sedan' || style === 'limo_long' ? '#facc15' : '#e2e8f0');
+      c.lineWidth = (style === 'luxury_sedan' || style === 'limo_long') ? 1.4 : 1.05;
       c.beginPath();
-      if (style === 'bmw') {
-        // Фирменные двойные «ноздри» BMW
+      if (style === 'bmw_sport') {
         c.roundRect(halfL - gW + 1, gTop, gW, gH * 0.46, 2);
         c.roundRect(halfL - gW + 1, gTop + gH * 0.52, gW, gH * 0.46, 2);
       } else {
@@ -698,8 +708,7 @@
       }
       c.fill(); c.stroke();
 
-      // Ламели решётки
-      c.strokeStyle = style === 'luxury_curved' ? '#f8fafc' : '#64748b';
+      c.strokeStyle = (style === 'luxury_sedan' || style === 'limo_long') ? '#f8fafc' : '#64748b';
       c.lineWidth = 0.75;
       c.beginPath();
       for (let gy = gTop + 2; gy < gTop + gH - 1.5; gy += 2.2) {
@@ -707,19 +716,9 @@
       }
       c.stroke();
 
-      // Эмблема бренда над решёткой (сине-белый круг BMW / кольца Audi / золотой герб Aurus)
-      if (style === 'bmw') {
-        c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(halfL - 1.5, gTop - 2.3, 1.6, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#ffffff'; c.lineWidth = 0.6; c.stroke();
-      } else if (style.startsWith('audi')) {
-        c.strokeStyle = '#e2e8f0'; c.lineWidth = 0.7;
-        c.beginPath(); c.arc(halfL - 1.5, gTop - 2.2, 1.3, 0, Math.PI * 2); c.stroke();
-      } else {
-        c.fillStyle = style === 'luxury_curved' ? '#facc15' : '#e2e8f0';
-        c.beginPath(); c.arc(halfL - 1.5, gTop - 2.2, 1.4, 0, Math.PI * 2); c.fill();
-      }
+      c.fillStyle = (style === 'bmw_sport') ? '#38bdf8' : ((style === 'luxury_sedan' || style === 'limo_long') ? '#facc15' : '#e2e8f0');
+      c.beginPath(); c.arc(halfL - 1.5, gTop - 2.2, 1.4, 0, Math.PI * 2); c.fill();
 
-      // Передний номер на бампере
       const isPolice = !!v.policePlate;
       c.fillStyle = isPolice ? '#1d4ed8' : '#ffffff';
       c.strokeStyle = '#090d16'; c.lineWidth = 0.7;
@@ -731,10 +730,12 @@
       c.restore();
     }
 
-    function drawSmoothOpticsAndBeacons(c, v, noseX, headY, roofY, halfL, bodyH, isDamaged, t) {
+    // Объёмные 3D-маяки, аэродинамическая люстра на крыше и направленные СТРОГО ВПЕРЁД стробоскопы
+    function drawVolumetricOpticsAndSignals(c, v, noseX, headY, roofY, roofCenterX, rearBeaconX, halfL, bodyH, isDamaged, t) {
       const lightsOn = !isDamaged && v.engineOn && v.lightsMode > 0;
       const isHigh = v.lightsMode === 2;
 
+      // 1. Плавный многослойный свет фар на асфальте
       if (lightsOn) {
         const beamLen = isHigh ? 255 : 155;
         const spreadTop = isHigh ? -34 : -18;
@@ -762,7 +763,7 @@
         c.restore();
       }
 
-      // Линзованная фара с «ангельскими глазками» / ДХО
+      // 2. Линзованная фара с отражателем и LED-ресничкой ДХО
       c.save();
       c.fillStyle = isDamaged ? '#18181b' : '#090d16';
       c.strokeStyle = '#475569'; c.lineWidth = 0.8;
@@ -780,210 +781,324 @@
       }
       c.restore();
 
-      // Плавные проблесковые маячки и стробоскопы
       if (isDamaged) return;
       const pulse = Math.sin(t * 16) > 0;
       const fastFlash = Math.sin(t * 28) > 0;
       const isRB = v.beacon === 'rb_bar';
 
-      if (v.lightbarOn || v.grilleStrobesOn) {
-        const isRed = isRB && !pulse;
-        const gx = pulse ? -24 : 26;
-        const rg = c.createRadialGradient(gx, 8, 4, gx, 8, 125);
-        rg.addColorStop(0, isRed ? 'rgba(239, 68, 68, 0.42)' : 'rgba(56, 189, 248, 0.42)');
-        rg.addColorStop(0.5, isRed ? 'rgba(220, 38, 38, 0.14)' : 'rgba(2, 132, 199, 0.14)');
-        rg.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = rg; c.beginPath(); c.ellipse(gx, 8, 125, 42, 0, 0, Math.PI * 2); c.fill();
-      }
-
+      // 3. СТРОБОСКОПЫ В РЕШЁТКЕ РАДИАТОРА — светят СТРОГО ВПЕРЁД (без свечения снизу!)
       if (v.grilleStrobesOn && v.strobes) {
-        const sx = halfL - 2.5, sy = -bodyH + 12.5;
-        c.fillStyle = fastFlash ? '#e0f2fe' : '#1d4ed8';
-        c.fillRect(sx - 1.5, sy - 2, 3, 4);
-        if (fastFlash) {
-          const sa = c.createRadialGradient(sx, sy, 1, sx, sy, 18);
-          sa.addColorStop(0, 'rgba(186, 230, 253, 0.85)'); sa.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          c.fillStyle = sa; c.beginPath(); c.arc(sx, sy, 18, 0, Math.PI * 2); c.fill();
-        }
+        const sx = halfL - 1.5;
+        const sy = -bodyH + 11.5;
+        const stCol = fastFlash ? '#38bdf8' : '#ef4444';
+        const stCore = fastFlash ? '#ffffff' : '#fecaca';
+
+        // Направленный передний конус вспышки стробоскопа вперёд по ходу движения
+        const fwdCone = c.createLinearGradient(sx, sy, sx + 95, sy);
+        fwdCone.addColorStop(0, fastFlash ? 'rgba(56, 189, 248, 0.65)' : 'rgba(239, 68, 68, 0.55)');
+        fwdCone.addColorStop(0.45, fastFlash ? 'rgba(56, 189, 248, 0.2)' : 'rgba(239, 68, 68, 0.16)');
+        fwdCone.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.fillStyle = fwdCone;
+        c.beginPath();
+        c.moveTo(sx, sy - 2);
+        c.lineTo(sx + 95, sy - 22);
+        c.lineTo(sx + 95, sy + 24);
+        c.lineTo(sx, sy + 2);
+        c.closePath();
+        c.fill();
+
+        // Сами светодиодные модули в решётке
+        c.fillStyle = stCore;
+        c.fillRect(sx - 1.5, sy - 2.2, 3, 4.4);
+        const stHalo = c.createRadialGradient(sx + 2, sy, 1, sx + 2, sy, 16);
+        stHalo.addColorStop(0, stCore);
+        stHalo.addColorStop(0.4, stCol);
+        stHalo.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = stHalo;
+        c.beginPath(); c.arc(sx + 2, sy, 16, 0, Math.PI * 2); c.fill();
       }
 
+      // 4. Мягкий круговой отблеск от ЛЮСТРЫ НА КРЫШЕ на кузов и асфальт
+      if (v.lightbarOn && v.beacon && v.beacon !== 'none') {
+        const isRed = isRB && !pulse;
+        const gx = roofCenterX + (pulse ? -16 : 16);
+        const rg = c.createRadialGradient(gx, roofY - 4, 4, gx, 6, 128);
+        rg.addColorStop(0, isRed ? 'rgba(239, 68, 68, 0.42)' : 'rgba(56, 189, 248, 0.42)');
+        rg.addColorStop(0.45, isRed ? 'rgba(220, 38, 38, 0.15)' : 'rgba(2, 132, 199, 0.15)');
+        rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.fillStyle = rg;
+        c.beginPath(); c.ellipse(gx, 6, 128, 44, 0, 0, Math.PI * 2); c.fill();
+      }
+
+      // 5. ОБЪЁМНЫЙ МАЯЧОК («ведёрко» Правительства) или АЭРОДИНАМИЧЕСКАЯ ЛЮСТРА с опорами
       if (v.beacon === 'single_blue') {
-        const act = v.lightbarOn && pulse;
-        c.fillStyle = act ? '#bae6fd' : '#1d4ed8';
-        c.beginPath(); c.roundRect(4, roofY - 6.8, 7.2, 6.8, 2.5); c.fill();
-        if (act) {
-          const au = c.createRadialGradient(7.5, roofY - 4, 1, 7.5, roofY - 4, 26);
-          au.addColorStop(0, 'rgba(186, 230, 253, 0.9)'); au.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          c.fillStyle = au; c.beginPath(); c.arc(7.5, roofY - 4, 26, 0, Math.PI * 2); c.fill();
+        const bx = roofCenterX + 6;
+        // Хромированный магнитный цоколь
+        c.fillStyle = '#cbd5e1'; c.fillRect(bx - 4.2, roofY - 2, 8.4, 2);
+        // Выпуклый объёмный синий колпак с бликом
+        const capGrad = c.createRadialGradient(bx - 1.5, roofY - 7, 1, bx, roofY - 5, 6);
+        capGrad.addColorStop(0, (v.lightbarOn && pulse) ? '#ffffff' : '#60a5fa');
+        capGrad.addColorStop(0.55, (v.lightbarOn && pulse) ? '#38bdf8' : '#1d4ed8');
+        capGrad.addColorStop(1, '#172554');
+        c.fillStyle = capGrad;
+        c.beginPath(); c.arc(bx, roofY - 4.5, 4.4, Math.PI, 0); c.lineTo(bx + 4.4, roofY - 2); c.lineTo(bx - 4.4, roofY - 2); c.closePath(); c.fill();
+
+        if (v.lightbarOn && pulse) {
+          const au = c.createRadialGradient(bx, roofY - 5, 1, bx, roofY - 5, 32);
+          au.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
+          au.addColorStop(0.4, 'rgba(56, 189, 248, 0.45)');
+          au.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          c.fillStyle = au; c.beginPath(); c.arc(bx, roofY - 5, 32, 0, Math.PI * 2); c.fill();
         }
       } else if (v.beacon === 'rb_bar' || v.beacon === 'blue_bar') {
-        c.fillStyle = '#0f172a'; c.fillRect(-11, roofY - 2.4, 22, 2.4);
-        const lAct = v.lightbarOn && pulse, rAct = v.lightbarOn && !pulse;
-        c.fillStyle = lAct ? '#e0f2fe' : '#0284c7';
-        c.beginPath(); c.roundRect(-10, roofY - 6.8, 9.8, 4.4, [2, 0, 0, 0]); c.fill();
-        c.fillStyle = rAct ? (isRB ? '#fecaca' : '#e0f2fe') : (isRB ? '#991b1b' : '#1d4ed8');
-        c.beginPath(); c.roundRect(0.2, roofY - 6.8, 9.8, 4.4, [0, 2, 0, 0]); c.fill();
+        const lx = roofCenterX;
+        // Металлические опоры-рейлинги, крепящие балку к крыше
+        c.fillStyle = '#0f172a';
+        c.fillRect(lx - 11, roofY - 2.5, 3.5, 2.5);
+        c.fillRect(lx + 7.5, roofY - 2.5, 3.5, 2.5);
+        // Центральная алюминиевая планка люстры
+        c.fillStyle = '#cbd5e1';
+        c.fillRect(lx - 13, roofY - 3.6, 26, 1.4);
+
+        const lAct = v.lightbarOn && pulse;
+        const rAct = v.lightbarOn && !pulse;
+
+        // Левый (синий) объёмный плафон с линзой
+        const lGrad = c.createLinearGradient(0, roofY - 7.8, 0, roofY - 3.6);
+        lGrad.addColorStop(0, lAct ? '#ffffff' : '#38bdf8');
+        lGrad.addColorStop(0.5, lAct ? '#38bdf8' : '#0284c7');
+        lGrad.addColorStop(1, '#0c4a6e');
+        c.fillStyle = lGrad;
+        c.beginPath(); c.roundRect(lx - 12.5, roofY - 7.8, 11.5, 4.2, [2.5, 0.5, 0.5, 0.5]); c.fill();
+
+        // Центральный белый громкоговоритель СГУ
+        c.fillStyle = '#f8fafc';
+        c.fillRect(lx - 1, roofY - 7.4, 2, 3.8);
+
+        // Правый (красный или синий) объёмный плафон с линзой
+        const rGrad = c.createLinearGradient(0, roofY - 7.8, 0, roofY - 3.6);
+        rGrad.addColorStop(0, rAct ? '#ffffff' : (isRB ? '#f87171' : '#38bdf8'));
+        rGrad.addColorStop(0.5, rAct ? (isRB ? '#ef4444' : '#38bdf8') : (isRB ? '#b91c1c' : '#0284c7'));
+        rGrad.addColorStop(1, isRB ? '#450a0a' : '#0c4a6e');
+        c.fillStyle = rGrad;
+        c.beginPath(); c.roundRect(lx + 1, roofY - 7.8, 11.5, 4.2, [0.5, 2.5, 0.5, 0.5]); c.fill();
+
+        // Плавное объёмное гало вокруг активного плафона люстры
         if (lAct || rAct) {
-          const bx = lAct ? -5 : 5, isRed = rAct && isRB;
-          const au = c.createRadialGradient(bx, roofY - 5, 1, bx, roofY - 5, 28);
-          au.addColorStop(0, isRed ? 'rgba(254, 202, 202, 0.95)' : 'rgba(224, 242, 254, 0.95)');
-          au.addColorStop(1, 'rgba(0,0,0,0)');
-          c.fillStyle = au; c.beginPath(); c.arc(bx, roofY - 5, 28, 0, Math.PI * 2); c.fill();
+          const bx = lAct ? lx - 6.5 : lx + 6.5;
+          const isRed = rAct && isRB;
+          const au = c.createRadialGradient(bx, roofY - 6, 1, bx, roofY - 6, 34);
+          au.addColorStop(0, isRed ? 'rgba(254, 202, 202, 0.98)' : 'rgba(224, 242, 254, 0.98)');
+          au.addColorStop(0.38, isRed ? 'rgba(239, 68, 68, 0.52)' : 'rgba(56, 189, 248, 0.52)');
+          au.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          c.fillStyle = au; c.beginPath(); c.arc(bx, roofY - 6, 34, 0, Math.PI * 2); c.fill();
         }
       }
+
+      // Задний объёмный синий маячок (на машинах СМП / реанимобилях)
       if (v.rearBeacon) {
-        c.fillStyle = (v.lightbarOn && !pulse) ? '#e0f2fe' : '#1d4ed8';
-        c.beginPath(); c.roundRect(-halfL + 10, roofY - 5.8, 6.2, 5.8, 2); c.fill();
+        const rbx = rearBeaconX;
+        const rAct = v.lightbarOn && !pulse;
+        c.fillStyle = '#cbd5e1'; c.fillRect(rbx - 3.5, roofY - 2, 7, 2);
+        c.fillStyle = rAct ? '#bae6fd' : '#1d4ed8';
+        c.beginPath(); c.arc(rbx, roofY - 4.2, 3.8, Math.PI, 0); c.lineTo(rbx + 3.8, roofY - 2); c.lineTo(rbx - 3.8, roofY - 2); c.closePath(); c.fill();
+        if (rAct) {
+          const au = c.createRadialGradient(rbx, roofY - 4.5, 1, rbx, roofY - 4.5, 26);
+          au.addColorStop(0, 'rgba(224, 242, 254, 0.95)'); au.addColorStop(0.45, 'rgba(56, 189, 248, 0.45)'); au.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          c.fillStyle = au; c.beginPath(); c.arc(rbx, roofY - 4.5, 26, 0, Math.PI * 2); c.fill();
+        }
       }
     }
-    function drawCurvedBrandBody(c, v, style, halfL, bodyH, roofH, cGrad, baseCol, daylight, isDamaged) {
+    function drawIndividualVehicleBody(c, v, bp, halfL, cGrad, baseCol, daylight, isDamaged) {
+      const { style, bodyH, roofH } = bp;
       c.fillStyle = cGrad;
       c.strokeStyle = '#060911';
       c.lineWidth = 1.6;
 
-      // 1. BMW (M5 F90 / F10 / M8): агрессивный покатый "акулий" нос, спортивная крыша, изгиб Хофмайстера и спойлер
-      if (style === 'bmw') {
+      // 1. УАЗ ПАТРИОТ / НИВА (короткий рамный джип с запаской сзади)
+      if (style === 'short_suv') {
         c.beginPath();
-        c.moveTo(-halfL, 2);
-        c.quadraticCurveTo(-halfL - 1, -bodyH + 4, -halfL + 8, -bodyH + 1);
-        c.lineTo(-halfL + 22, -bodyH);
-        c.bezierCurveTo(-halfL + 34, -bodyH - roofH, halfL - 52, -bodyH - roofH - 1, halfL - 36, -bodyH);
-        c.quadraticCurveTo(halfL - 14, -bodyH + 1, halfL - 1, -bodyH + 6);
-        c.quadraticCurveTo(halfL + 2, -bodyH + 12, halfL, 2);
+        c.moveTo(-halfL + 4, 2); c.lineTo(-halfL + 6, -bodyH - roofH);
+        c.lineTo(halfL - 36, -bodyH - roofH); c.lineTo(halfL - 22, -bodyH);
+        c.lineTo(halfL - 2, -bodyH + 2); c.lineTo(halfL, 2);
         c.closePath(); c.fill(); c.stroke();
-
-        // Карбоновый сплиттер-спойлер на крышке багажника BMW M
-        c.fillStyle = '#090d16';
-        c.beginPath(); c.roundRect(-halfL + 3, -bodyH - 2.5, 11, 2.5, 1); c.fill();
-
-        // Остекление с фирменным изгибом Хофмайстера
-        c.fillStyle = v.tint ? '#020408' : (daylight > 0.4 ? 'rgba(51, 65, 85, 0.55)' : 'rgba(15, 23, 42, 0.7)');
-        c.beginPath();
-        c.moveTo(-halfL + 26, -bodyH - 1);
-        c.bezierCurveTo(-halfL + 36, -bodyH - roofH + 3.5, halfL - 54, -bodyH - roofH + 3, halfL - 40, -bodyH - 1);
-        c.closePath(); c.fill();
-        drawCabinPeople(c, v, 10, -14, -bodyH - 1, false);
-        c.fillStyle = '#090d16'; c.fillRect(-3, -bodyH - roofH + 3, 4.5, roofH - 3);
-        return;
+        // Запасное колесо на задней двери
+        c.fillStyle = '#0f172a'; c.beginPath(); c.roundRect(-halfL - 3, -bodyH - 10, 7, 20, 3); c.fill(); c.stroke();
+        // 2 окна джипа
+        c.fillStyle = v.tint ? '#020408' : 'rgba(15, 23, 42, 0.6)';
+        c.fillRect(-halfL + 12, -bodyH - roofH + 4, 24, roofH - 6);
+        c.beginPath(); c.moveTo(-halfL + 40, -bodyH - roofH + 4); c.lineTo(halfL - 38, -bodyH - roofH + 4); c.lineTo(halfL - 25, -bodyH - 2); c.lineTo(-halfL + 40, -bodyH - 2); c.closePath(); c.fill();
+        drawCabinPeople(c, v, 8, -14, -bodyH - 2, -bodyH - roofH + 4, false);
+        return { roofCenterX: -12, rearBeaconX: -halfL + 14 };
       }
 
-      // 2. AUDI R8 V10 (клиновидный низкий суперкар с карбоновой боковой накладкой и антикрылом)
+      // 2. MERCEDES G63 AMG (строгий квадратный Гелик с вертикальным стеклом и кожухом запаски)
+      if (style === 'g_wagon') {
+        c.beginPath();
+        c.moveTo(-halfL + 6, 2); c.lineTo(-halfL + 6, -bodyH - roofH);
+        c.lineTo(halfL - 38, -bodyH - roofH); c.lineTo(halfL - 30, -bodyH);
+        c.lineTo(halfL - 2, -bodyH); c.lineTo(halfL, 2);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#1e293b'; c.beginPath(); c.roundRect(-halfL - 2, -bodyH - 12, 8, 22, 3); c.fill(); c.stroke();
+        c.fillStyle = '#f59e0b'; c.fillRect(halfL - 12, -bodyH - 2.5, 4.5, 2.5); // Поворотник на крыле
+        c.fillStyle = v.tint ? '#020408' : 'rgba(15, 23, 42, 0.6)';
+        c.fillRect(-halfL + 12, -bodyH - roofH + 4, 24, roofH - 6);
+        c.fillRect(-halfL + 40, -bodyH - roofH + 4, 24, roofH - 6);
+        c.fillRect(-halfL + 68, -bodyH - roofH + 4, 24, roofH - 6);
+        drawCabinPeople(c, v, 10, -14, -bodyH - 2, -bodyH - roofH + 4, false);
+        return { roofCenterX: -14, rearBeaconX: -halfL + 14 };
+      }
+
+      // 3. ПОЛНОРАЗМЕРНЫЙ ПРЯМОУГОЛЬНЫЙ ВНЕДОРОЖНИК (Land Cruiser 200/300, Aurus Komendant, Explorer)
+      if (style === 'full_suv') {
+        c.beginPath();
+        c.moveTo(-halfL, 2); c.lineTo(-halfL + 4, -bodyH - roofH + 2);
+        c.quadraticCurveTo(-halfL + 6, -bodyH - roofH, -halfL + 14, -bodyH - roofH);
+        c.lineTo(halfL - 48, -bodyH - roofH); c.lineTo(halfL - 28, -bodyH);
+        c.lineTo(halfL - 2, -bodyH + 1); c.lineTo(halfL, 2);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#cbd5e1'; c.fillRect(-halfL + 38, 0, halfL * 2 - 76, 3.2); // Хром-подножка
+        c.fillStyle = v.tint ? '#020408' : 'rgba(15, 23, 42, 0.58)';
+        // 3 окна полноразмерного внедорожника
+        c.fillRect(-halfL + 12, -bodyH - roofH + 4, 30, roofH - 6);
+        c.fillRect(-halfL + 46, -bodyH - roofH + 4, 32, roofH - 6);
+        c.beginPath(); c.moveTo(-halfL + 82, -bodyH - roofH + 4); c.lineTo(halfL - 50, -bodyH - roofH + 4); c.lineTo(halfL - 32, -bodyH - 2); c.lineTo(-halfL + 82, -bodyH - 2); c.closePath(); c.fill();
+        drawCabinPeople(c, v, 18, -12, -bodyH - 2, -bodyH - roofH + 4, false);
+        return { roofCenterX: -16, rearBeaconX: -halfL + 16 };
+      }
+
+      // 4. БРОНЕАВТОМОБИЛЬ (Тигр ОМОН / ВАИ / Патруль)
+      if (style === 'armored') {
+        c.beginPath();
+        c.moveTo(-halfL + 4, 2); c.lineTo(-halfL + 8, -bodyH - roofH + 2);
+        c.lineTo(halfL - 40, -bodyH - roofH + 2); c.lineTo(halfL - 25, -bodyH);
+        c.lineTo(halfL, -bodyH + 2); c.lineTo(halfL + 2, 2);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#090d16'; c.fillRect(halfL - 29, -bodyH - roofH + 3, 4.5, roofH - 2);
+        c.fillRect(-halfL + 16, -bodyH - roofH + 6, 24, 11);
+        c.fillRect(-halfL + 46, -bodyH - roofH + 6, 26, 11);
+        c.fillRect(-halfL + 78, -bodyH - roofH + 6, 22, 11);
+        return { roofCenterX: -16, rearBeaconX: -halfL + 16 };
+      }
+
+      // 5. МИКРОАВТОБУС (Mercedes Sprinter СМП 103, ГАЗель Next, Ford Transit, Multivan)
+      if (style === 'van_sprinter' || style === 'buhanka') {
+        const isBuh = style === 'buhanka';
+        c.beginPath();
+        if (isBuh) {
+          c.moveTo(-halfL, 2); c.lineTo(-halfL + 2, -bodyH - roofH + 6);
+          c.quadraticCurveTo(-halfL + 4, -bodyH - roofH, -halfL + 14, -bodyH - roofH);
+          c.lineTo(halfL - 12, -bodyH - roofH);
+          c.quadraticCurveTo(halfL, -bodyH - roofH + 2, halfL, -bodyH + 8);
+          c.lineTo(halfL, 2);
+        } else {
+          c.moveTo(-halfL, 2); c.lineTo(-halfL + 2, -bodyH - roofH + 4);
+          c.quadraticCurveTo(-halfL + 4, -bodyH - roofH, -halfL + 12, -bodyH - roofH);
+          c.lineTo(halfL - 42, -bodyH - roofH);
+          c.lineTo(halfL - 22, -bodyH + 2);
+          c.quadraticCurveTo(halfL - 4, -bodyH + 4, halfL, 2);
+        }
+        c.closePath(); c.fill(); c.stroke();
+
+        // Подножка сзади у скорой помощи и микроавтобусов
+        c.fillStyle = '#94a3b8'; c.fillRect(-halfL - 3, -1, 8, 3.5);
+
+        // Остекление кабины и салона (голова водителя чётко внутри!)
+        const winTop = -bodyH - roofH + 5;
+        const winBot = -bodyH + 3;
+        c.fillStyle = v.tint ? '#020408' : 'rgba(15, 23, 42, 0.62)';
+        if (isBuh) {
+          c.fillRect(-halfL + 10, winTop, halfL * 2 - 20, winBot - winTop);
+          c.fillStyle = baseCol; c.fillRect(-22, winTop, 4.5, winBot - winTop); c.fillRect(14, winTop, 4.5, winBot - winTop);
+          drawCabinPeople(c, v, halfL - 18, halfL - 36, winBot, winTop, true);
+        } else {
+          // Лобовое стекло и окно передней двери
+          c.beginPath();
+          c.moveTo(halfL - 40, winTop); c.lineTo(halfL - 23, winBot); c.lineTo(halfL - 40, winBot);
+          c.closePath(); c.fill();
+          c.fillRect(halfL - 66, winTop, 23, winBot - winTop);
+          // Боковое окно сдвижной двери (у СМП — матовое белое с крестом, у остальных — тёмное)
+          c.fillStyle = v.isMedical ? 'rgba(226, 232, 240, 0.85)' : (v.tint ? '#020408' : 'rgba(15, 23, 42, 0.72)');
+          c.fillRect(-halfL + 12, winTop, halfL * 2 - 84, winBot - winTop);
+          drawCabinPeople(c, v, halfL - 48, halfL - 58, winBot, winTop, true);
+        }
+
+        if (v.hasSatellite) {
+          c.fillStyle = '#f8fafc'; c.strokeStyle = '#334155';
+          c.beginPath(); c.ellipse(-22, -bodyH - roofH - 4, 15, 5, -0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+        }
+        return { roofCenterX: isBuh ? 0 : (halfL - 54), rearBeaconX: -halfL + 12 };
+      }
+
+      // 6. СУПЕРКАР AUDI R8 V10 (настоящий низкий клин с плоской крышей, моторным отсеком и антикрылом)
       if (style === 'audi_r8') {
         c.beginPath();
         c.moveTo(-halfL, 2);
-        c.lineTo(-halfL + 3, -bodyH + 2);
-        c.bezierCurveTo(-halfL + 26, -bodyH - roofH + 1, halfL - 58, -bodyH - roofH + 1, halfL - 36, -bodyH + 2);
-        c.quadraticCurveTo(halfL - 12, -bodyH + 4, halfL, -bodyH + 9);
+        c.lineTo(-halfL + 2, -bodyH + 1);
+        c.lineTo(-halfL + 36, -bodyH - roofH);
+        c.lineTo(halfL - 54, -bodyH - roofH);
+        c.lineTo(halfL - 28, -bodyH + 2);
+        c.lineTo(halfL - 2, -bodyH + 7);
         c.lineTo(halfL, 2);
         c.closePath(); c.fill(); c.stroke();
 
-        // Фирменная боковая карбоновая накладка (Sideblade) + заднее антикрыло
+        // Карбоновая боковая накладка (Sideblade) + заднее антикрыло
         c.fillStyle = '#18181b';
-        c.beginPath(); c.roundRect(-24, -bodyH - roofH + 6, 15, bodyH + roofH - 9, 3); c.fill();
+        c.beginPath(); c.roundRect(-24, -bodyH - roofH + 2, 14, bodyH + roofH - 4, 2); c.fill();
         c.fillRect(-halfL + 2, -bodyH - 6.5, 15, 3);
 
+        // Остекление кокпита
         c.fillStyle = v.tint ? '#020408' : 'rgba(30, 41, 59, 0.58)';
         c.beginPath();
-        c.moveTo(-18, -bodyH - 1);
-        c.quadraticCurveTo(2, -bodyH - roofH + 4, halfL - 40, -bodyH + 1);
+        c.moveTo(-10, -bodyH - 1); c.lineTo(-6, -bodyH - roofH + 3);
+        c.lineTo(halfL - 56, -bodyH - roofH + 3); c.lineTo(halfL - 32, -bodyH + 1);
         c.closePath(); c.fill();
-        drawCabinPeople(c, v, 12, -8, -bodyH + 1, false);
-        return;
+        drawCabinPeople(c, v, 8, -4, -bodyH, -bodyH - roofH + 3, false);
+        return { roofCenterX: 4, rearBeaconX: -12 };
       }
 
-      // 3. LADA GRANTA / SKODA OCTAVIA (плавный округлый лифтбек с покатой пятой дверью и X-выштамповкой)
-      if (style === 'liftback_curved') {
-        c.beginPath();
-        c.moveTo(-halfL, 2);
-        c.quadraticCurveTo(-halfL + 2, -bodyH + 2, -halfL + 10, -bodyH + 1);
-        c.bezierCurveTo(-halfL + 28, -bodyH - roofH, halfL - 48, -bodyH - roofH, halfL - 30, -bodyH);
-        c.quadraticCurveTo(halfL - 10, -bodyH + 1, halfL - 1, -bodyH + 5);
-        c.lineTo(halfL, 2);
-        c.closePath(); c.fill(); c.stroke();
+      // 7. СПОРТИВНЫЕ, КОМПАКТНЫЕ И ПРЕДСТАВИТЕЛЬСКИЕ СЕДАНЫ (BMW M5/M8, Audi A6, Lada Granta, Aurus, Maybach, Camry)
+      const isCompact = style === 'compact_liftback';
+      const roofBack = isCompact ? -halfL + 16 : -halfL + 38;
+      const roofFront = style === 'bmw_sport' ? halfL - 44 : halfL - 48;
+      const noseDrop = style === 'bmw_sport' ? 5 : (style === 'luxury_sedan' || style === 'limo_long' ? 1.5 : 3);
 
-        // Фирменная X-выштамповка Lada на боковине
-        c.strokeStyle = 'rgba(0, 0, 0, 0.35)'; c.lineWidth = 1.1;
-        c.beginPath(); c.moveTo(-28, -bodyH + 4); c.quadraticCurveTo(-18, -10, -32, -2); c.moveTo(26, -bodyH + 4); c.quadraticCurveTo(16, -10, 30, -2); c.stroke();
-
-        c.fillStyle = v.tint ? '#020408' : 'rgba(51, 65, 85, 0.55)';
-        c.beginPath();
-        c.moveTo(-halfL + 14, -bodyH - 1);
-        c.bezierCurveTo(-halfL + 30, -bodyH - roofH + 3.5, halfL - 50, -bodyH - roofH + 3.5, halfL - 33, -bodyH - 1);
-        c.closePath(); c.fill();
-        drawCabinPeople(c, v, 8, -14, -bodyH - 1, false);
-        c.fillStyle = '#090d16'; c.fillRect(-3, -bodyH - roofH + 3, 4.5, roofH - 3);
-        return;
-      }
-
-      // 4. ПРЕДСТАВИТЕЛЬСКИЕ И БИЗНЕС-СЕДАНЫ (Aurus, Maybach, S-Class, Camry, Audi A6) — плавные округлые обводы
-      if (style === 'luxury_curved' || style === 'sedan_curved' || style === 'audi_sedan') {
-        c.beginPath();
-        c.moveTo(-halfL, 2);
-        c.quadraticCurveTo(-halfL + 1, -bodyH + 2, -halfL + 14, -bodyH);
-        c.bezierCurveTo(-halfL + 34, -bodyH - roofH, halfL - 50, -bodyH - roofH, halfL - 32, -bodyH);
-        c.quadraticCurveTo(halfL - 12, -bodyH + 1, halfL - 1, -bodyH + 3.5);
-        c.lineTo(halfL, 2);
-        c.closePath(); c.fill(); c.stroke();
-
-        c.fillStyle = v.tint ? '#020408' : 'rgba(51, 65, 85, 0.55)';
-        c.beginPath();
-        c.moveTo(-halfL + 18, -bodyH - 1);
-        c.bezierCurveTo(-halfL + 36, -bodyH - roofH + 3.5, halfL - 52, -bodyH - roofH + 3.5, halfL - 35, -bodyH - 1);
-        c.closePath(); c.fill();
-        drawCabinPeople(c, v, 10, -16, -bodyH - 1, false);
-
-        // Хромированная центральная стойка для Maybach/Aurus
-        c.fillStyle = style === 'luxury_curved' ? '#e2e8f0' : '#090d16';
-        c.fillRect(-2, -bodyH - roofH + 3, 5, roofH - 3);
-        return;
-      }
-
-      // 5. МИКРОАВТОБУСЫ И БУХАНКА (плавная аэродинамическая кабина)
-      if (style === 'van_curved' || style === 'buhanka') {
-        c.beginPath();
-        c.moveTo(-halfL, 2);
-        c.lineTo(-halfL + 3, -bodyH - roofH + 6);
-        c.quadraticCurveTo(-halfL + 4, -bodyH - roofH, -halfL + 14, -bodyH - roofH);
-        c.lineTo(halfL - 38, -bodyH - roofH);
-        c.quadraticCurveTo(halfL - 22, -bodyH - roofH + 2, halfL - 16, -bodyH + 2);
-        c.quadraticCurveTo(halfL - 4, -bodyH + 4, halfL, 2);
-        c.closePath(); c.fill(); c.stroke();
-
-        c.fillStyle = v.tint ? '#020408' : 'rgba(15, 23, 42, 0.62)';
-        c.beginPath(); c.moveTo(halfL - 34, -bodyH - roofH + 5); c.lineTo(halfL - 19, -bodyH + 1); c.lineTo(halfL - 34, -bodyH + 1); c.closePath(); c.fill();
-        c.fillRect(-halfL + 12, -bodyH - roofH + 5, halfL * 2 - 54, 15.5);
-        drawCabinPeople(c, v, halfL - 38, halfL - 56, -bodyH - 1, true);
-        c.fillStyle = baseCol; c.fillRect(-22, -bodyH - roofH + 5, 4.5, 15.5); c.fillRect(14, -bodyH - roofH + 5, 4.5, 15.5);
-        if (v.hasSatellite) { c.fillStyle = '#f8fafc'; c.beginPath(); c.ellipse(-18, -bodyH - roofH - 4, 14, 4.8, -0.25, 0, Math.PI * 2); c.fill(); }
-        return;
-      }
-
-      // 6. ВСЕ ВНЕДОРОЖНИКИ И КРОССОВЕРЫ (плавный кроссовер/LC200 или рубленый Patriot/G63)
-      const isBoxy = style === 'g_suv' || style === 'armored';
       c.beginPath();
       c.moveTo(-halfL, 2);
-      if (isBoxy) {
-        c.lineTo(-halfL + 6, -bodyH - roofH + 2);
-        c.lineTo(halfL - 40, -bodyH - roofH + 2);
-      } else {
-        c.quadraticCurveTo(-halfL + 2, -bodyH - roofH + 6, -halfL + 14, -bodyH - roofH + 2);
-        c.lineTo(halfL - 44, -bodyH - roofH + 2);
-      }
-      c.quadraticCurveTo(halfL - 30, -bodyH - roofH + 3, halfL - 24, -bodyH);
-      c.quadraticCurveTo(halfL - 6, -bodyH + 1, halfL, 2);
+      c.lineTo(-halfL + 3, -bodyH + 1);
+      c.lineTo(-halfL + (isCompact ? 10 : 22), -bodyH);
+      c.lineTo(roofBack, -bodyH - roofH);
+      c.lineTo(roofFront, -bodyH - roofH);
+      c.lineTo(halfL - 25, -bodyH);
+      c.lineTo(halfL - 2, -bodyH + noseDrop);
+      c.lineTo(halfL, 2);
       c.closePath(); c.fill(); c.stroke();
 
-      c.fillStyle = v.tint ? '#020408' : 'rgba(15, 23, 42, 0.62)';
+      if (style === 'bmw_sport') {
+        c.fillStyle = '#090d16'; c.fillRect(-halfL + 3, -bodyH - 2.5, 11, 2.5);
+      }
+
+      // Остекление с хром-окантовкой и живым салоном
+      const winTop = -bodyH - roofH + 3.5;
+      const winBot = -bodyH - 1;
+      c.fillStyle = v.tint ? '#020408' : (daylight > 0.4 ? 'rgba(51, 65, 85, 0.55)' : 'rgba(15, 23, 42, 0.7)');
       c.beginPath();
-      c.moveTo(-halfL + 14, -bodyH - 1); c.lineTo(-halfL + 18, -bodyH - roofH + 6);
-      c.lineTo(halfL - 44, -bodyH - roofH + 6); c.lineTo(halfL - 28, -bodyH - 1);
+      c.moveTo(roofBack - 6, winBot); c.lineTo(roofBack + 4, winTop);
+      c.lineTo(roofFront - 2, winTop); c.lineTo(halfL - 29, winBot);
       c.closePath(); c.fill();
-      drawCabinPeople(c, v, 10, -14, -bodyH - 1, false);
-      c.fillStyle = '#cbd5e1'; c.fillRect(-halfL + 36, 0, halfL * 2 - 72, 3);
+      c.strokeStyle = 'rgba(226, 232, 240, 0.55)'; c.lineWidth = 0.9; c.stroke();
+
+      drawCabinPeople(c, v, 10, -14, winBot, winTop, false);
+      c.fillStyle = (style === 'luxury_sedan' || style === 'limo_long') ? '#e2e8f0' : '#090d16';
+      c.fillRect(-2, winTop, 4.5, winBot - winTop);
+
+      return { roofCenterX: (roofBack + roofFront) * 0.5, rearBeaconX: roofBack + 6 };
     }
 
     function drawCrmpMasterVehicle(c, v, isGhost = false) {
-      const style = getBrandStyle(v);
+      const bp = getVehicleBlueprint(v);
+      const { style, bodyH, roofH, wheelR, heavy } = bp;
+      const halfL = bp.len * 0.5;
       const t = VL.time ? VL.time.elapsed : 0;
       const scr = VL.worldToScreen(v.x, v.y, 0);
       const s = scr.scale * 1.25;
@@ -991,16 +1106,6 @@
       const airOffset = (v.airRideLevel || 0) * -4.5;
       const daylight = (VL.env && VL.env.daylight !== undefined) ? VL.env.daylight : 0.85;
       const isDamaged = !!(v.isBurning || v.isDestroyed || (v.health !== undefined && v.health <= 35));
-
-      const isTruck = style === 'truck';
-      const isVan = style === 'van_curved' || style === 'buhanka';
-      const isLimo = style === 'luxury_curved';
-      const isSuv = style.includes('suv') || style === 'crossover_curved' || style === 'armored';
-
-      const len = isTruck ? 196 : (style === 'bus' ? 188 : (isLimo ? 190 : (isVan ? 172 : (isSuv ? 164 : (style === 'moto' ? 78 : 160)))));
-      const halfL = len * 0.5;
-      const bodyH = isTruck ? 32 : (style === 'bus' ? 50 : (isVan ? 36 : (isSuv ? 30 : (style === 'moto' ? 20 : 24))));
-      const roofH = isTruck ? 27 : (style === 'bus' ? 0 : (isVan ? 15 : (isSuv ? 22 : (style === 'moto' ? 0 : 16.5))));
 
       c.save();
       c.translate(scr.x, scr.y);
@@ -1014,7 +1119,7 @@
       c.save();
       c.translate(0, airOffset);
 
-      if (style === 'tank' || style === 'moto' || style === 'truck' || style === 'bus' || style === 'cybertruck') {
+      if (style === 'tank' || style === 'moto' || style.startsWith('truck') || style === 'bus' || style === 'cybertruck') {
         if (style === 'tank') {
           c.fillStyle = '#121518'; c.beginPath(); c.roundRect(-86, -12, 172, 24, 11); c.fill();
           for (let kx = -64; kx <= 64; kx += 32) { c.fillStyle = '#3f4d34'; c.beginPath(); c.arc(kx, 1, 10.5, 0, Math.PI * 2); c.fill(); }
@@ -1026,31 +1131,30 @@
           c.fillStyle = isDamaged ? '#475569' : '#ffffff';
           c.beginPath(); c.moveTo(-38, -12); c.lineTo(-14, -23); c.lineTo(14, -27); c.lineTo(36, -12); c.lineTo(22, -2); c.lineTo(-32, -4); c.closePath(); c.fill();
           c.fillStyle = '#1d4ed8'; c.fillRect(-34, -13, 58, 4.5);
-          drawSmoothOpticsAndBeacons(c, v, 35, -14, -40, 36, 20, isDamaged || isGhost, t);
-        } else if (style === 'truck') {
+          drawVolumetricOpticsAndSignals(c, v, 35, -14, -40, -35, -35, 36, 20, isDamaged || isGhost, t);
+        } else if (style.startsWith('truck')) {
           const baseCol = isDamaged ? '#18181b' : (v.color || '#3f4d34');
-          c.fillStyle = '#14171c'; c.fillRect(-halfL + 6, -7, len - 14, 7);
+          c.fillStyle = '#14171c'; c.fillRect(-halfL + 6, -7, bp.len - 14, 7);
           c.fillStyle = baseCol; c.beginPath(); c.moveTo(halfL - 56, -6); c.lineTo(halfL - 56, -bodyH - roofH); c.lineTo(halfL - 14, -bodyH - roofH); c.lineTo(halfL - 2, -bodyH + 5); c.lineTo(halfL, -6); c.closePath(); c.fill(); c.stroke();
           c.fillStyle = 'rgba(15, 23, 42, 0.65)'; c.fillRect(halfL - 34, -bodyH - roofH + 6, 20, 15);
-          drawCabinPeople(c, v, halfL - 24, halfL - 32, -bodyH - roofH + 20, false);
+          drawCabinPeople(c, v, halfL - 24, halfL - 32, -bodyH - roofH + 21, -bodyH - roofH + 6, false);
           c.fillStyle = isDamaged ? '#18181b' : (v.secondaryColor || baseCol);
-          c.beginPath(); c.roundRect(-halfL + 2, -bodyH - roofH - 2, len - 62, bodyH + roofH - 6, 4); c.fill(); c.stroke();
-          drawBrandGrilleAndPlate(c, v, style, halfL, bodyH, isDamaged);
-          drawSmoothOpticsAndBeacons(c, v, halfL - 1, -bodyH + 5, -bodyH - roofH, halfL, bodyH, isDamaged || isGhost, t);
+          c.beginPath(); c.roundRect(-halfL + 2, -bodyH - roofH - 2, bp.len - 62, bodyH + roofH - 6, 4); c.fill(); c.stroke();
+          drawBrandGrilleAndPlate(c, v, 'truck', halfL, bodyH, isDamaged);
+          drawVolumetricOpticsAndSignals(c, v, halfL - 1, -bodyH + 5, -bodyH - roofH, halfL - 34, -halfL + 12, halfL, bodyH, isDamaged || isGhost, t);
         } else if (style === 'bus') {
-          c.fillStyle = v.color || '#3f4d34'; c.beginPath(); c.roundRect(-halfL, -bodyH, len, bodyH + 2, [8, 12, 3, 3]); c.fill(); c.stroke();
+          c.fillStyle = v.color || '#3f4d34'; c.beginPath(); c.roundRect(-halfL, -bodyH, bp.len, bodyH + 2, [8, 12, 3, 3]); c.fill(); c.stroke();
           c.fillStyle = 'rgba(15, 23, 42, 0.65)';
           for (let wx = -halfL + 10; wx <= halfL - 32; wx += 26) { c.beginPath(); c.roundRect(wx, -bodyH + 7, 21, 18, 3); c.fill(); }
-          drawCabinPeople(c, v, halfL - 22, halfL - 48, -bodyH + 23, true);
+          drawCabinPeople(c, v, halfL - 22, halfL - 48, -bodyH + 25, -bodyH + 7, true);
         } else if (style === 'cybertruck') {
           c.fillStyle = '#1e3a8a'; c.beginPath(); c.moveTo(-halfL, 2); c.lineTo(-halfL + 2, -26); c.lineTo(-6, -49); c.lineTo(halfL - 2, -22); c.lineTo(halfL, 2); c.closePath(); c.fill(); c.stroke();
         }
         drawUniversalArtisticLiveryText(c, v, dir, isDamaged, -17);
         c.restore();
         if (style !== 'tank' && style !== 'moto') {
-          const wR = isTruck || style === 'bus' ? 16 : 14.5;
-          const wP = isTruck ? [-halfL + 23, -halfL + 60, halfL - 27] : [-halfL + 29, halfL - 29];
-          wP.forEach(wx => drawUltraWheel(c, wx, 5, wR, true, v.wheelAngle, isDamaged));
+          const wP = style === 'truck_3axle' ? [-halfL + 23, -halfL + 60, halfL - 27] : [-halfL + 29, halfL - 29];
+          wP.forEach(wx => drawUltraWheel(c, wx, 5, wheelR, true, v.wheelAngle, isDamaged));
         }
         c.restore();
         return;
@@ -1058,25 +1162,21 @@
 
       const baseCol = isDamaged ? shadeColor(v.color || '#1e293b', 0.42) : (v.color || '#1e293b');
       const cGrad = c.createLinearGradient(0, -bodyH - roofH, 0, 4);
-      cGrad.addColorStop(0, shadeColor(baseCol, 1.9));
-      cGrad.addColorStop(0.24, shadeColor(baseCol, 1.28));
-      cGrad.addColorStop(0.5, baseCol);
-      cGrad.addColorStop(0.84, shadeColor(baseCol, 0.9));
-      cGrad.addColorStop(1, '#04060a');
+      cGrad.addColorStop(0, shadeColor(baseCol, 1.9)); cGrad.addColorStop(0.24, shadeColor(baseCol, 1.28));
+      cGrad.addColorStop(0.5, baseCol); cGrad.addColorStop(0.84, shadeColor(baseCol, 0.9)); cGrad.addColorStop(1, '#04060a');
 
-      drawCurvedBrandBody(c, v, style, halfL, bodyH, roofH, cGrad, baseCol, daylight, isDamaged);
+      const anchors = drawIndividualVehicleBody(c, v, bp, halfL, cGrad, baseCol, daylight, isDamaged);
       drawBrandGrilleAndPlate(c, v, style, halfL, bodyH, isDamaged);
 
-      // Двери, ручки и зеркала
+      // Двери, ручки, зеркала
       c.strokeStyle = 'rgba(0,0,0,0.58)'; c.lineWidth = 1.1;
-      c.beginPath(); c.moveTo(-2, -bodyH + 1); c.lineTo(-2, -1); c.moveTo(32, -bodyH + 2); c.quadraticCurveTo(34, -bodyH * 0.5, 30, -1); c.stroke();
+      c.beginPath(); c.moveTo(-2, -bodyH + 1); c.lineTo(-2, -1); c.moveTo(30, -bodyH + 2); c.quadraticCurveTo(32, -bodyH * 0.5, 28, -1); c.stroke();
       c.fillStyle = isDamaged ? '#3f3f46' : '#f8fafc';
-      c.fillRect(-20, -bodyH + 6.5, 8, 2.3); c.fillRect(14, -bodyH + 6.5, 8, 2.3);
+      c.fillRect(-18, -bodyH + 6.5, 8, 2.3); c.fillRect(14, -bodyH + 6.5, 8, 2.3);
       c.fillStyle = baseCol; c.beginPath(); c.roundRect(halfL - 37, -bodyH - 4.8, 7, 4.8, 2); c.fill();
 
-      // Ведомственная полоса, герб, крест СМП и универсальная каллиграфия надписей
       if (v.stripe && !isDamaged) {
-        c.fillStyle = v.stripe; c.fillRect(-halfL + 6, -13.5, len - 12, 4.8);
+        c.fillStyle = v.stripe; c.fillRect(-halfL + 6, -13.5, bp.len - 12, 4.8);
         c.fillStyle = '#facc15'; c.beginPath(); c.arc(17, -18.5, 3.8, 0, Math.PI * 2); c.fill();
       }
       if (v.isMedical && !isDamaged) {
@@ -1084,16 +1184,13 @@
       }
       drawUniversalArtisticLiveryText(c, v, dir, isDamaged, -17);
 
-      // Задний фонарь + передняя оптика + маячки
       c.fillStyle = isDamaged ? '#450a0a' : '#dc2626'; c.beginPath(); c.roundRect(-halfL, -bodyH + 4, 6, 6.2, 1.5); c.fill();
-      drawSmoothOpticsAndBeacons(c, v, halfL - 1, -bodyH + 5, -bodyH - roofH, halfL, bodyH, isDamaged || isGhost, t);
+      drawVolumetricOpticsAndSignals(c, v, halfL - 1, -bodyH + 5, -bodyH - roofH, anchors.roofCenterX, anchors.rearBeaconX, halfL, bodyH, isDamaged || isGhost, t);
 
       c.restore();
-      const wheelR = isSuv ? 15 : 13.5;
-      [-halfL + 29, halfL - 29].forEach(wx => drawUltraWheel(c, wx, 5, wheelR, isSuv, v.wheelAngle, isDamaged));
+      [-halfL + 28, halfL - 28].forEach(wx => drawUltraWheel(c, wx, 5, wheelR, heavy, v.wheelAngle, isDamaged));
       c.restore();
 
-      // Госномер над машиной
       c.save(); c.translate(scr.x, scr.y); c.scale(s, s);
       const topY = -bodyH - roofH - 14 + airOffset;
       if (isGhost) {
@@ -1106,19 +1203,6 @@
       }
       c.restore();
     }
-
-    // Регистрация слоёв следов шин, машин и эффектов (выхлоп, пыль торможения, пламя нитро, искры)
-    VL.registerLayer('ground', (c) => {
-      if (!tireTracks.length || typeof VL.worldToScreen !== 'function') return;
-      c.save();
-      for (let i = 0; i < tireTracks.length; i++) {
-        const tr = tireTracks[i];
-        const scr = VL.worldToScreen(tr.x, tr.y, 0);
-        c.fillStyle = `rgba(8, 10, 14, ${tr.alpha.toFixed(2)})`;
-        c.fillRect(scr.x - 6 * scr.scale, scr.y - 1.5 * scr.scale, 12 * scr.scale, 3 * scr.scale);
-      }
-      c.restore();
-    }, 35.5);
 
     VL.registerLayer('entities', (c) => {
       const list = VL.fractionVehicles || [];
