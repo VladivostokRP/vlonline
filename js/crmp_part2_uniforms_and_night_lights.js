@@ -2,28 +2,26 @@
   'use strict';
 
   VL.registerModule('crmp_part2_uniforms_and_night_lights', function (VL) {
-    // 1. Зачищаем старые дублирующие слои рендера одежды (51 и 52), чтобы форма не накладывалась друг на друга
     if (VL._layers && Array.isArray(VL._layers.entities)) {
-      VL._layers.entities = VL._layers.entities.filter(l => ![51, 52].includes(l.priority));
+      VL._layers.entities = VL._layers.entities.filter(l => ![51, 52, 55].includes(l.priority));
     }
 
-    // 2. Полные мужские и женские каталоги униформы для ВСЕХ 7 фракций (с камуфляжем, разгрузками и рамками на спине)
     VL.fractionUniformCatalog = VL.fractionUniformCatalog || {};
 
     VL.fractionUniformCatalog.fsb = [
       { id: 'fsb_office', name: 'Повседневная форма ФСБ (Муж. • Фуражка)', top: '#090d16', pants: '#090d16', shirt: '#38bdf8', tie: '#090d16', hat: 'peaked_fsb', stripe: '#2563eb', chevronRf: true, backText: 'ФСБ РОССИИ', badge: 'ФСБ' },
       { id: 'fsb_fem_office', name: 'Женская повседневная форма ФСБ (Юбка + Пилотка)', isFemale: true, skirt: true, top: '#090d16', pants: '#090d16', shirt: '#38bdf8', tie: '#090d16', hat: 'pilotka_fsb', stripe: '#2563eb', chevronRf: true, badge: 'ФСБ' },
-      { id: 'fsb_alpha_multi', name: 'Боевой комплект ЦСН «Альфа» (Мультикам + Шлем)', top: '#6b6447', pants: '#6b6447', shirt: '#3f3d2c', hat: 'helmet_visor', vest: '#4d4834', camo: 'multicam', kneepads: true, chevronRf: true, backText: 'ФСБ • АЛЬФА' },
+      { id: 'fsb_alpha_multi', name: 'Боевой комплект ЦСН «Альфа» (Мультикам + Шлем)', top: '#6b6447', pants: '#6b6447', shirt: '#3f3d2c', hat: 'helmet_visor', vest: '#4d4834', camo: 'multicam', kneepads: true, chevronRf: true, backText: 'ФСБ АЛЬФА' },
       { id: 'fsb_vympel_black', name: 'Штурмовой комплект ЦСН «Вымпел» (Чёрный)', top: '#090d16', pants: '#090d16', shirt: '#090d16', hat: 'helmet_visor', vest: '#18181b', kneepads: true, chevronRf: true, backText: 'ЦСН ФСБ' },
-      { id: 'fsb_oper', name: 'Оперативная тактическая куртка ФСБ (Муж./Жен.)', top: '#0f172a', pants: '#1e293b', shirt: '#090d16', hat: 'none', vest: '#090d16', chevronRf: true, backText: 'ФСБ РОССИИ', badge: 'ФСБ' },
+      { id: 'fsb_oper', name: 'Оперативная тактическая куртка ФСБ', top: '#0f172a', pants: '#1e293b', shirt: '#090d16', hat: 'none', vest: '#090d16', chevronRf: true, backText: 'ФСБ РОССИИ', badge: 'ФСБ' },
       { id: 'fsb_fem_parade', name: 'Женский парадный мундир офицера ФСБ', isFemale: true, skirt: true, top: '#090d16', pants: '#090d16', shirt: '#ffffff', tie: '#090d16', hat: 'peaked_fsb', goldTrim: true, stripe: '#2563eb', chevronRf: true },
       { id: 'fsb_parade', name: 'Парадный мундир офицера ФСБ (Васильковый кант)', top: '#090d16', pants: '#090d16', shirt: '#ffffff', tie: '#090d16', hat: 'peaked_fsb', goldTrim: true, stripe: '#2563eb', chevronRf: true }
     ];
 
     VL.fractionUniformCatalog.mvd = [
-      { id: 'mvd_pps', name: 'Повседневная форма ППС (Кепи + шеврон РФ)', top: '#172554', pants: '#172554', shirt: '#38bdf8', tie: '#0f172a', hat: 'cap_police', stripe: '#dc2626', chevronRf: true, backText: 'ППС • МВД', badge: 'ППС' },
+      { id: 'mvd_pps', name: 'Повседневная форма ППС (Кепи + шеврон РФ)', top: '#172554', pants: '#172554', shirt: '#38bdf8', tie: '#0f172a', hat: 'cap_police', stripe: '#dc2626', chevronRf: true, backText: 'МВД РОССИИ', badge: 'ППС' },
       { id: 'mvd_fem_pps', name: 'Женская форма сотрудника полиции (Пилотка)', isFemale: true, skirt: true, top: '#172554', pants: '#172554', shirt: '#38bdf8', tie: '#0f172a', hat: 'pilotka_police', stripe: '#dc2626', chevronRf: true, badge: 'МВД' },
-      { id: 'mvd_dps', name: 'Форма инспектора ДПС (Жилет СОП + Белая фуражка)', top: '#172554', pants: '#172554', shirt: '#ffffff', tie: '#0f172a', hat: 'peaked_white', vest: '#a3e635', stripe: '#dc2626', chevronRf: true, backText: 'ДПС • ГИБДД' },
+      { id: 'mvd_dps', name: 'Форма инспектора ДПС (Жилет СОП + Белая фуражка)', top: '#172554', pants: '#172554', shirt: '#ffffff', tie: '#0f172a', hat: 'peaked_white', vest: '#a3e635', stripe: '#dc2626', chevronRf: true, backText: 'ДПС ГИБДД' },
       { id: 'mvd_rosg', name: 'Тактический синий камуфляж Росгвардии', top: '#1e3a8a', pants: '#1e3a8a', shirt: '#0f172a', hat: 'cap_police', vest: '#0f172a', camo: 'blue_digit', kneepads: true, chevronRf: true, backText: 'РОСГВАРДИЯ', badge: 'ВНГ РФ' },
       { id: 'mvd_omon_camo', name: 'Боевой городской камуфляж ОМОН (Шлем с забралом)', top: '#475569', pants: '#475569', shirt: '#090d16', hat: 'helmet_visor', vest: '#090d16', camo: 'urban_gray', kneepads: true, chevronRf: true, backText: 'ОМОН' },
       { id: 'mvd_fem_parade', name: 'Женский парадный китель полиции (Фуражка)', isFemale: true, skirt: true, top: '#0f172a', pants: '#0f172a', shirt: '#ffffff', tie: '#090d16', hat: 'peaked_police', goldTrim: true, stripe: '#dc2626', chevronRf: true },
@@ -70,19 +68,17 @@
       { id: 'trk_fem_anchor', name: 'Женский образ телеведущей новостей', isFemale: true, skirt: true, top: '#be123c', pants: '#0f172a', shirt: '#ffffff', hat: 'none', pinRf: true, badge: 'ЭФИР' },
       { id: 'trk_cam', name: 'Полевая куртка телеоператора', top: '#334155', pants: '#1e293b', shirt: '#94a3b8', hat: 'cap_trk', backText: 'ТРК 25', badge: 'ОПЕРАТОР' }
     ];
-    // 3. Фирменная векторная нашивка на спине в рамке с художественным шрифтом (МВД, ФСБ, Росгвардия, СМП, Армия, ФСИН, ТРК)
-    function drawFramedBackPatch(c, text, torsoY, u) {
+    function drawCenteredFramedBackPatch(c, text, torsoY) {
       if (!text) return;
       const upper = text.toUpperCase();
 
-      let patchBg = 'rgba(9, 13, 22, 0.92)';
+      let patchBg = '#090d16';
       let frameCol = '#38bdf8';
       let textFill = '#ffffff';
 
       if (upper.includes('МВД') || upper.includes('ДПС') || upper.includes('ППС') || upper.includes('ОМОН')) {
         patchBg = '#0f172a';
         frameCol = upper.includes('ОМОН') ? '#ef4444' : '#3b82f6';
-        textFill = '#ffffff';
       } else if (upper.includes('ФСБ')) {
         patchBg = '#05070c';
         frameCol = '#2563eb';
@@ -90,11 +86,9 @@
       } else if (upper.includes('РОСГВАРДИЯ')) {
         patchBg = '#4c0519';
         frameCol = '#facc15';
-        textFill = '#ffffff';
       } else if (upper.includes('ФСИН')) {
         patchBg = '#172554';
         frameCol = '#e11d48';
-        textFill = '#f8fafc';
       } else if (upper.includes('АРМИЯ') || upper.includes('ВС РФ') || upper.includes('ВДВ') || upper.includes('ВОЕННАЯ')) {
         patchBg = '#1b2415';
         frameCol = upper.includes('ВОЕННАЯ') ? '#ef4444' : '#facc15';
@@ -110,33 +104,41 @@
       }
 
       c.save();
-      const fontSize = text.length > 12 ? 3.5 : (text.length > 7 ? 4.1 : 4.8);
-      c.font = `900 ${fontSize}px "Arial Black", "Segoe UI", sans-serif`;
-      const tw = Math.min(20, c.measureText(text).width + 4.5);
-      const th = fontSize + 3.4;
-      const py = torsoY + 7.5;
+      const maxBoxW = 17.5;
+      const boxH = 6.2;
+      const boxY = torsoY + 7.5;
 
-      // Объёмная нашивка-шеврон с двойной простроченной рамкой
       c.fillStyle = patchBg;
-      c.beginPath(); c.roundRect(-tw * 0.5, py, tw, th, 1.8); c.fill();
+      c.beginPath();
+      c.roundRect(-maxBoxW * 0.5, boxY, maxBoxW, boxH, 1.5);
+      c.fill();
 
       c.strokeStyle = frameCol;
       c.lineWidth = 0.95;
       c.stroke();
 
-      // Наклонный художественный шрифт каждой буквы с контуром
-      c.transform(1, 0, -0.14, 1, 0, 0);
+      let fontSize = 4.4;
+      c.font = `900 ${fontSize}px "Arial Black", "Segoe UI", sans-serif`;
+      const rawW = c.measureText(text).width;
+      const innerMaxW = maxBoxW - 2.6;
+      if (rawW > innerMaxW) {
+        fontSize = Math.max(2.7, fontSize * (innerMaxW / rawW));
+        c.font = `900 ${fontSize.toFixed(1)}px "Arial Black", "Segoe UI", sans-serif`;
+      }
+
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.lineWidth = 0.7;
-      c.strokeStyle = 'rgba(0,0,0,0.75)';
-      c.strokeText(text, 1.2, py + th * 0.52);
+      const textY = boxY + boxH * 0.53;
+
+      c.lineWidth = 0.75;
+      c.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      c.strokeText(text, 0, textY);
+
       c.fillStyle = textFill;
-      c.fillText(text, 1.2, py + th * 0.52);
+      c.fillText(text, 0, textY);
       c.restore();
     }
 
-    // 4. Реалистичный многослойный камуфляж внутри силуэта одежды
     function drawRichCamoTexture(c, camoType, x, y, w, h) {
       if (!camoType) return;
       c.save();
@@ -148,7 +150,7 @@
       else if (camoType === 'urban_dark') { cDark = '#05070a'; cMid = '#27272a'; cLight = '#52525b'; }
       else if (camoType === 'multicam') { cDark = '#3a4224'; cMid = '#8c7e54'; cLight = '#d6c79c'; }
 
-      c.globalAlpha = 0.52;
+      c.globalAlpha = 0.55;
       c.fillStyle = cDark;
       c.fillRect(x + 1, y + 2, 6, 4); c.fillRect(x + w - 8, y + 8, 7, 5); c.fillRect(x + 3, y + h - 9, 8, 5);
       c.fillStyle = cMid;
@@ -161,16 +163,15 @@
     function drawSleeveChevronRf(c, sx, sy) {
       c.save();
       c.fillStyle = '#090d16';
-      c.beginPath(); c.roundRect(sx - 2.5, sy, 5, 6.6, 1.4); c.fill();
+      c.beginPath(); c.roundRect(sx - 2.4, sy, 4.8, 6.4, 1.3); c.fill();
       c.strokeStyle = '#facc15'; c.lineWidth = 0.55; c.stroke();
-      c.fillStyle = '#ffffff'; c.fillRect(sx - 1.7, sy + 1.1, 3.4, 1.2);
-      c.fillStyle = '#2563eb'; c.fillRect(sx - 1.7, sy + 2.3, 3.4, 1.2);
-      c.fillStyle = '#dc2626'; c.fillRect(sx - 1.7, sy + 3.5, 3.4, 1.2);
+      c.fillStyle = '#ffffff'; c.fillRect(sx - 1.6, sy + 1.0, 3.2, 1.2);
+      c.fillStyle = '#2563eb'; c.fillRect(sx - 1.6, sy + 2.2, 3.2, 1.2);
+      c.fillStyle = '#dc2626'; c.fillRect(sx - 1.6, sy + 3.4, 3.2, 1.2);
       c.restore();
     }
 
-    // 5. Единый высокодетализированный рендер формы (без дублирующих слоёв!)
-    function drawMonolithicUniformLayer(c, ent) {
+    function drawFullCharacterWithUniform(c, ent) {
       if (!ent || ent.inVehicle || !ent.activeUniform) return;
       const u = ent.activeUniform;
       const scr = VL.worldToScreen(ent.x, ent.y, ent.z || 0);
@@ -180,66 +181,63 @@
       const swing = Math.sin(ent.walkCycle || 0) * 5.2;
       const isFem = !!u.isFemale;
 
+      const skinCol = (ent.appearance && ent.appearance.skinTone) || '#f1c6a7';
+      const hairCol = (ent.appearance && ent.appearance.hairColor) || (isFem ? '#4a3219' : '#1e1b18');
+
       c.save();
       c.translate(scr.x, scr.y);
       c.scale(s, s);
 
-      // Ноги / Брюки / Юбка + Берцы / Туфли
-      const legY = -28 - bob * 0.4;
-      const skinCol = (ent.appearance && ent.appearance.skinTone) || '#f1c6a7';
+      c.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      c.beginPath(); c.ellipse(0, 2, 13, 5, 0, 0, Math.PI * 2); c.fill();
 
+      const legY = -28 - bob * 0.4;
       if (u.skirt) {
-        // Ноги в колготках + форменная юбка-карандаш
         c.fillStyle = skinCol;
         c.beginPath();
         c.roundRect(-7.5, legY + 8 + swing * 0.2, 5.8, 15, 2);
         c.roundRect(1.7, legY + 8 - swing * 0.2, 5.8, 15, 2);
         c.fill();
-
         c.fillStyle = u.pants || '#0f172a';
         c.beginPath(); c.roundRect(-9.2, legY - 1, 18.4, 13, [2, 2, 4, 4]); c.fill();
-        if (u.camo) drawRichCamoTexture(c, u.camo, -9.2, legY - 1, 18.4, 13);
       } else {
         c.fillStyle = u.pants || '#1e293b';
         c.beginPath();
-        c.roundRect(-8.5, legY + swing * 0.25, 7.2, 23, 2.5);
-        c.roundRect(1.3, legY - swing * 0.25, 7.2, 23, 2.5);
+        c.roundRect(-8.8, legY + swing * 0.25, 7.6, 23, 2.5);
+        c.roundRect(1.2, legY - swing * 0.25, 7.6, 23, 2.5);
         c.fill();
-
         if (u.camo) {
-          drawRichCamoTexture(c, u.camo, -8.5, legY + swing * 0.25, 7.2, 21);
-          drawRichCamoTexture(c, u.camo, 1.3, legY - swing * 0.25, 7.2, 21);
+          drawRichCamoTexture(c, u.camo, -8.8, legY + swing * 0.25, 7.6, 21);
+          drawRichCamoTexture(c, u.camo, 1.2, legY - swing * 0.25, 7.6, 21);
         }
         if (u.kneepads) {
           c.fillStyle = '#090d16';
           c.beginPath();
-          c.roundRect(-8.2, legY + 9 + swing * 0.25, 6.6, 4.5, 1.5);
-          c.roundRect(1.6, legY + 9 - swing * 0.25, 6.6, 4.5, 1.5);
+          c.roundRect(-8.3, legY + 9 + swing * 0.25, 6.6, 4.5, 1.5);
+          c.roundRect(1.7, legY + 9 - swing * 0.25, 6.6, 4.5, 1.5);
           c.fill();
         }
         if (u.stripe) {
           c.fillStyle = u.stripe;
-          c.fillRect(-8.6, legY + 1, 1.3, 20);
-          c.fillRect(7.3, legY + 1, 1.3, 20);
+          c.fillRect(-8.8, legY + 1, 1.3, 20);
+          c.fillRect(7.5, legY + 1, 1.3, 20);
         }
         if (u.reflective) {
           c.fillStyle = '#f8fafc';
-          c.fillRect(-8.5, legY + 14, 7.2, 2.2);
-          c.fillRect(1.3, legY + 14, 7.2, 2.2);
+          c.fillRect(-8.8, legY + 14, 7.6, 2.2);
+          c.fillRect(1.2, legY + 14, 7.6, 2.2);
         }
       }
 
-      // Тактические берцы / форменная обувь
       c.fillStyle = '#05070c';
       c.beginPath();
-      c.roundRect(-8.8, -6 + swing * 0.15, 7.6, 6.5, 2);
-      c.roundRect(1.2, -6 - swing * 0.15, 7.6, 6.5, 2);
+      c.roundRect(-9, -6 + swing * 0.15, 7.8, 6.5, 2);
+      c.roundRect(1.2, -6 - swing * 0.15, 7.8, 6.5, 2);
       c.fill();
 
-      // Китель / Халат / Куртка (приталенный крой для женских скинов)
-      const torsoY = -55 - bob;
-      const torsoH = u.isCoat ? 33 : 28;
-      const torsoW = isFem ? 20.6 : 23;
+      const torsoY = -56 - bob;
+      const torsoH = u.isCoat ? 34 : 29;
+      const torsoW = isFem ? 21.6 : 24;
       const torsoX = -torsoW * 0.5;
 
       c.fillStyle = u.top || '#1e293b';
@@ -259,7 +257,7 @@
       if (facing !== 'up') {
         if (u.shirt && u.shirt !== u.top) {
           c.fillStyle = u.shirt;
-          c.beginPath(); c.moveTo(-4, torsoY); c.lineTo(4, torsoY); c.lineTo(0, torsoY + 11.5); c.closePath(); c.fill();
+          c.beginPath(); c.moveTo(-4.2, torsoY); c.lineTo(4.2, torsoY); c.lineTo(0, torsoY + 11.5); c.closePath(); c.fill();
         }
         if (u.tie) {
           c.fillStyle = u.tie;
@@ -296,51 +294,69 @@
           c.fillRect(3.3, torsoY + 13, 4.2, 7.5);
         }
       } else {
-        // На спине — фирменная нашивка в рамке!
-        drawFramedBackPatch(c, u.backText, torsoY, u);
+        drawCenteredFramedBackPatch(c, u.backText, torsoY);
       }
 
-      // Ремень, бляха, кобура
-      c.fillStyle = '#090d16'; c.fillRect(torsoX, torsoY + 24, torsoW, 3.2);
-      c.fillStyle = '#facc15'; c.fillRect(-2.2, torsoY + 23.8, 4.4, 3.6);
+      c.fillStyle = '#090d16'; c.fillRect(torsoX, torsoY + 24.5, torsoW, 3.2);
+      c.fillStyle = '#facc15'; c.fillRect(-2.2, torsoY + 24.3, 4.4, 3.6);
       if (u.holster || u.vest) {
-        c.fillStyle = '#0f172a'; c.beginPath(); c.roundRect(torsoX + torsoW - 2, torsoY + 25, 4, 7.2, 1.5); c.fill();
+        c.fillStyle = '#0f172a'; c.beginPath(); c.roundRect(torsoX + torsoW - 2, torsoY + 25.5, 4, 7.2, 1.5); c.fill();
       }
 
-      // Рукава с камуфляжем, шевроном РФ и кистями рук
       const armTopY = torsoY + 2;
-      const lx = torsoX - 4.2;
+      const lx = torsoX - 4.8;
       const rx = torsoX + torsoW;
       c.fillStyle = u.top || '#1e293b';
       c.beginPath();
-      c.roundRect(lx, armTopY - swing * 0.25, 4.2, 17, 2);
-      c.roundRect(rx, armTopY + swing * 0.25, 4.2, 17, 2);
+      c.roundRect(lx, armTopY - swing * 0.25, 4.8, 17.5, 2.2);
+      c.roundRect(rx, armTopY + swing * 0.25, 4.8, 17.5, 2.2);
       c.fill();
       if (u.camo) {
-        drawRichCamoTexture(c, u.camo, lx, armTopY - swing * 0.25, 4.2, 17);
-        drawRichCamoTexture(c, u.camo, rx, armTopY + swing * 0.25, 4.2, 17);
+        drawRichCamoTexture(c, u.camo, lx, armTopY - swing * 0.25, 4.8, 17.5);
+        drawRichCamoTexture(c, u.camo, rx, armTopY + swing * 0.25, 4.8, 17.5);
       }
       if (u.chevronRf) {
-        drawSleeveChevronRf(c, lx + 2.1, armTopY + 3.2 - swing * 0.25);
-        drawSleeveChevronRf(c, rx + 2.1, armTopY + 3.2 + swing * 0.25);
+        drawSleeveChevronRf(c, lx + 2.4, armTopY + 3.2 - swing * 0.25);
+        drawSleeveChevronRf(c, rx + 2.4, armTopY + 3.2 + swing * 0.25);
       }
       if (u.medCross) {
         c.fillStyle = '#dc2626';
-        c.fillRect(lx + 0.6, armTopY + 5.8 - swing * 0.25, 3, 1.1);
-        c.fillRect(lx + 1.5, armTopY + 4.9 - swing * 0.25, 1.1, 3);
-        c.fillRect(rx + 0.6, armTopY + 5.8 + swing * 0.25, 3, 1.1);
-        c.fillRect(rx + 1.5, armTopY + 4.9 + swing * 0.25, 1.1, 3);
+        c.fillRect(lx + 0.9, armTopY + 5.8 - swing * 0.25, 3, 1.1);
+        c.fillRect(lx + 1.8, armTopY + 4.9 - swing * 0.25, 1.1, 3);
+        c.fillRect(rx + 0.9, armTopY + 5.8 + swing * 0.25, 3, 1.1);
+        c.fillRect(rx + 1.8, armTopY + 4.9 + swing * 0.25, 1.1, 3);
       }
 
-      // Кисти рук (или тактические перчатки)
       c.fillStyle = u.vest ? '#0f172a' : skinCol;
       c.beginPath();
-      c.arc(lx + 2.1, armTopY + 18 - swing * 0.25, 2.2, 0, Math.PI * 2);
-      c.arc(rx + 2.1, armTopY + 18 + swing * 0.25, 2.2, 0, Math.PI * 2);
+      c.arc(lx + 2.4, armTopY + 18.5 - swing * 0.25, 2.3, 0, Math.PI * 2);
+      c.arc(rx + 2.4, armTopY + 18.5 + swing * 0.25, 2.3, 0, Math.PI * 2);
       c.fill();
 
-      // Головные уборы (Фуражка, Пилотка, Шлем с забралом, Берет, Кепи)
       const headY = -67 - bob;
+      c.fillStyle = skinCol;
+      c.fillRect(-2.5, torsoY - 3, 5, 4);
+
+      if (isFem && facing !== 'down') {
+        c.fillStyle = hairCol;
+        c.beginPath(); c.roundRect(-8.5, headY - 4, 17, 14, 5); c.fill();
+      }
+
+      c.fillStyle = skinCol;
+      c.beginPath(); c.arc(0, headY, 8.2, 0, Math.PI * 2); c.fill();
+
+      if (facing === 'down') {
+        c.fillStyle = '#0f172a';
+        c.beginPath(); c.arc(-2.8, headY - 0.5, 1.1, 0, Math.PI * 2); c.arc(2.8, headY - 0.5, 1.1, 0, Math.PI * 2); c.fill();
+        if (isFem) {
+          c.fillStyle = '#e11d48';
+          c.beginPath(); c.ellipse(0, headY + 3.4, 1.7, 0.85, 0, 0, Math.PI * 2); c.fill();
+        }
+      }
+
+      c.fillStyle = hairCol;
+      c.beginPath(); c.arc(0, headY - 1.5, 8.4, Math.PI * 0.92, Math.PI * 2.08); c.fill();
+
       if (u.hat && u.hat !== 'none') {
         if (u.hat.startsWith('peaked_')) {
           const crownCol = u.hat === 'peaked_white' ? '#ffffff' : (u.hat === 'peaked_army' ? '#3f4d34' : (u.hat === 'peaked_fsb' ? '#090d16' : '#172554'));
@@ -379,232 +395,239 @@
 
       c.restore();
     }
-    // 6. Яркий, сочный ночной свет фар, фонарей и спецсигналов (globalCompositeOperation = 'lighter')
-    function drawNightAdditiveBoost(c) {
-      const daylight = (VL.env && VL.env.daylight !== undefined) ? VL.env.daylight : 0.85;
-      if (daylight > 0.65) return; // Днём не пересвечиваем, ночью и в сумерках даём мощное свечение!
+    const hoodSmokeParticles = [];
 
-      const nightStrength = Math.min(1, (0.68 - daylight) * 2.2);
-      const t = VL.time ? VL.time.elapsed : 0;
-      const allVehicles = [...(VL.fractionVehicles || []), ...(VL.trafficVehicles || [])];
+    function drawVehicleDentsAndScratches(c, v, halfL, bodyH) {
+      const hp = v.health !== undefined ? v.health : 100;
+      if (hp > 70) return;
 
       c.save();
-      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      c.beginPath(); c.ellipse(halfL - 22, -bodyH + 11, 8.5, 3.8, 0.25, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(226, 232, 240, 0.72)';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(halfL - 30, -bodyH + 9); c.lineTo(halfL - 15, -bodyH + 13);
+      c.moveTo(halfL - 27, -bodyH + 13); c.lineTo(halfL - 17, -bodyH + 10);
+      c.stroke();
 
-      for (let i = 0; i < allVehicles.length; i++) {
-        const v = allVehicles[i];
-        if (!v || v.isDestroyed) continue;
-        const scr = VL.worldToScreen(v.x, v.y, 0);
-        const s = scr.scale * 1.25;
-        const dir = v.dir || 1;
-
-        c.save();
-        c.translate(scr.x, scr.y);
-        c.scale(s * dir, s);
-
-        // Яркий прожектор фар ночью
-        if (v.engineOn && v.lightsMode > 0) {
-          const isHigh = v.lightsMode === 2;
-          const beamLen = isHigh ? 340 : 220;
-          const spread = isHigh ? 58 : 38;
-          const bGrad = c.createLinearGradient(74, -14, 74 + beamLen, -4);
-          bGrad.addColorStop(0, `rgba(255, 255, 240, ${(0.68 * nightStrength).toFixed(2)})`);
-          bGrad.addColorStop(0.35, `rgba(186, 230, 253, ${(0.34 * nightStrength).toFixed(2)})`);
-          bGrad.addColorStop(0.75, `rgba(56, 189, 248, ${(0.12 * nightStrength).toFixed(2)})`);
-          bGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          c.fillStyle = bGrad;
-          c.beginPath();
-          c.moveTo(74, -18);
-          c.lineTo(74 + beamLen, -spread - 10);
-          c.lineTo(74 + beamLen, spread + 16);
-          c.lineTo(74, -8);
-          c.closePath();
-          c.fill();
-
-          // Яркая вспышка самой фары
-          const lens = c.createRadialGradient(75, -14, 1, 75, -14, 22);
-          lens.addColorStop(0, `rgba(255, 255, 255, ${(0.95 * nightStrength).toFixed(2)})`);
-          lens.addColorStop(1, 'rgba(186, 230, 253, 0)');
-          c.fillStyle = lens;
-          c.beginPath(); c.arc(75, -14, 22, 0, Math.PI * 2); c.fill();
-        }
-
-        // Сочный ночной отблеск люстры и передних стробоскопов
-        const pulse = Math.sin(t * 16) > 0;
-        const fastFlash = Math.sin(t * 28) > 0;
-        const isRB = v.beacon === 'rb_bar';
-
-        if (v.lightbarOn && v.beacon && v.beacon !== 'none') {
-          const isRed = isRB && !pulse;
-          const roofAura = c.createRadialGradient(0, -45, 2, 0, -45, 65);
-          roofAura.addColorStop(0, isRed ? `rgba(255, 80, 80, ${(0.95 * nightStrength).toFixed(2)})` : `rgba(80, 210, 255, ${(0.95 * nightStrength).toFixed(2)})`);
-          roofAura.addColorStop(0.45, isRed ? `rgba(239, 68, 68, ${(0.42 * nightStrength).toFixed(2)})` : `rgba(56, 189, 248, ${(0.42 * nightStrength).toFixed(2)})`);
-          roofAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          c.fillStyle = roofAura;
-          c.beginPath(); c.arc(0, -45, 65, 0, Math.PI * 2); c.fill();
-
-          // Широкий ночной отблеск на асфальте
-          const groundAura = c.createRadialGradient(0, 6, 6, 0, 6, 175);
-          groundAura.addColorStop(0, isRed ? `rgba(239, 68, 68, ${(0.48 * nightStrength).toFixed(2)})` : `rgba(56, 189, 248, ${(0.48 * nightStrength).toFixed(2)})`);
-          groundAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          c.fillStyle = groundAura;
-          c.beginPath(); c.ellipse(0, 6, 175, 55, 0, 0, Math.PI * 2); c.fill();
-        }
-
-        if (v.grilleStrobesOn && v.strobes) {
-          const stCone = c.createLinearGradient(76, -12, 220, -12);
-          stCone.addColorStop(0, fastFlash ? `rgba(125, 211, 252, ${(0.82 * nightStrength).toFixed(2)})` : `rgba(248, 113, 113, ${(0.75 * nightStrength).toFixed(2)})`);
-          stCone.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          c.fillStyle = stCone;
-          c.beginPath(); c.moveTo(76, -15); c.lineTo(220, -42); c.lineTo(220, 18); c.lineTo(76, -9); c.closePath(); c.fill();
-        }
-
-        c.restore();
+      if (hp <= 45) {
+        c.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        c.beginPath(); c.ellipse(-6, -12, 11, 4.2, -0.15, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#cbd5e1';
+        c.lineWidth = 1.05;
+        c.beginPath();
+        c.moveTo(-18, -14); c.lineTo(7, -10);
+        c.moveTo(-15, -10); c.lineTo(4, -14);
+        c.stroke();
       }
-
       c.restore();
     }
 
-    // 7. Отрисовка трафика машин (с аварийкой при уступании и пузырями раздражения 😡/❓) и живых пешеходов
-    function drawTrafficAndPedestrians(c) {
+    function drawPhotorealisticCarUnified(c, v) {
       const t = VL.time ? VL.time.elapsed : 0;
-      const peds = VL.trafficPedestrians || [];
-      const cars = VL.trafficVehicles || [];
-      const bubbles = VL.trafficReactionBubbles || [];
+      const scr = VL.worldToScreen(v.x, v.y, 0);
+      const s = scr.scale * 1.25;
+      const dir = v.dir || 1;
+      const airOffset = (v.airRideLevel || 0) * -4.5;
+      const hp = v.health !== undefined ? v.health : 100;
 
-      // Пешеходы на тротуарах и набережной
+      if (hp <= 20 && Math.random() < 0.55) {
+        hoodSmokeParticles.push({
+          x: v.x + dir * 48 + (Math.random() - 0.5) * 14,
+          y: v.y - 16,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -32 - Math.random() * 22,
+          size: 7 + Math.random() * 5,
+          life: 0.95,
+          maxLife: 0.95
+        });
+      }
+
+      const idLow = `${v.id || ''} ${v.name || ''} ${v.body || ''}`.toLowerCase();
+      const isVan = idLow.includes('sprinter') || idLow.includes('газель') || idLow.includes('transit') || idLow.includes('minibus') || idLow.includes('смп');
+      const isSuv = idLow.includes('cruiser') || idLow.includes('patriot') || idLow.includes('gelik') || idLow.includes('suv') || idLow.includes('тигр');
+      const isTruck = idLow.includes('камаз') || idLow.includes('урал') || idLow.includes('автозак') || idLow.includes('truck');
+      const isCyber = idLow.includes('cybertruck');
+
+      const len = isTruck ? 194 : (isVan ? 178 : (isSuv ? 168 : 162));
+      const halfL = len * 0.5;
+      const bodyH = isTruck ? 32 : (isVan ? 34 : (isSuv ? 29 : 23.5));
+      const roofH = isTruck ? 26 : (isVan ? 17 : (isSuv ? 21 : 16.5));
+
+      const baseCol = v.color || '#1e293b';
+      const cleanHex = baseCol.replace('#', '');
+      const num = parseInt(cleanHex.length === 3 ? cleanHex.split('').map(x => x + x).join('') : cleanHex, 16) || 0x1e293b;
+      const r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+      const shade = (f) => `rgb(${Math.min(255, Math.round(r * f))}, ${Math.min(255, Math.round(g * f))}, ${Math.min(255, Math.round(b * f))})`;
+
+      c.save();
+      c.translate(scr.x, scr.y);
+      c.scale(s * dir, s);
+
+      const sh = c.createRadialGradient(0, 7, 10, 0, 7, halfL + 22);
+      sh.addColorStop(0, 'rgba(2, 4, 9, 0.88)'); sh.addColorStop(1, 'rgba(2, 4, 9, 0)');
+      c.fillStyle = sh; c.beginPath(); c.ellipse(0, 7, halfL + 20, 25, 0, 0, Math.PI * 2); c.fill();
+
+      c.save();
+      c.translate(0, airOffset);
+
+      const cGrad = c.createLinearGradient(0, -bodyH - roofH, 0, 4);
+      cGrad.addColorStop(0, shade(1.85)); cGrad.addColorStop(0.25, shade(1.25));
+      cGrad.addColorStop(0.5, baseCol); cGrad.addColorStop(0.85, shade(0.9)); cGrad.addColorStop(1, '#04060a');
+
+      c.fillStyle = cGrad;
+      c.strokeStyle = '#060911'; c.lineWidth = 1.6;
+
+      if (isCyber) {
+        c.beginPath(); c.moveTo(-halfL, 2); c.lineTo(-halfL + 2, -26); c.lineTo(-6, -bodyH - roofH); c.lineTo(halfL - 2, -22); c.lineTo(halfL, 2); c.closePath(); c.fill(); c.stroke();
+      } else if (isTruck) {
+        c.fillStyle = '#14171c'; c.fillRect(-halfL + 6, -7, len - 14, 7);
+        c.fillStyle = cGrad;
+        c.beginPath(); c.moveTo(halfL - 56, -6); c.lineTo(halfL - 56, -bodyH - roofH); c.lineTo(halfL - 14, -bodyH - roofH); c.lineTo(halfL - 2, -bodyH + 5); c.lineTo(halfL, -6); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = idLow.includes('автозак') ? '#475569' : (v.secondaryColor || baseCol);
+        c.beginPath(); c.roundRect(-halfL + 2, -bodyH - roofH - 2, len - 62, bodyH + roofH - 6, 4); c.fill(); c.stroke();
+      } else if (isVan) {
+        c.beginPath(); c.moveTo(-halfL, 2); c.lineTo(-halfL + 2, -bodyH - roofH + 4); c.quadraticCurveTo(-halfL + 4, -bodyH - roofH, -halfL + 12, -bodyH - roofH); c.lineTo(halfL - 42, -bodyH - roofH); c.lineTo(halfL - 22, -bodyH + 2); c.lineTo(halfL, 2); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(15, 23, 42, 0.65)';
+        c.beginPath(); c.moveTo(halfL - 40, -bodyH - roofH + 5); c.lineTo(halfL - 23, -bodyH + 3); c.lineTo(halfL - 40, -bodyH + 3); c.closePath(); c.fill();
+        c.fillRect(halfL - 66, -bodyH - roofH + 5, 23, roofH - 2);
+      } else {
+        const roofBack = isSuv ? -halfL + 12 : -halfL + 38;
+        c.beginPath(); c.moveTo(-halfL, 2); c.lineTo(-halfL + 4, -bodyH); c.lineTo(roofBack, -bodyH - roofH); c.lineTo(halfL - 46, -bodyH - roofH); c.lineTo(halfL - 25, -bodyH); c.lineTo(halfL - 2, -bodyH + 3); c.lineTo(halfL, 2); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = v.tint ? '#020408' : 'rgba(30, 41, 59, 0.62)';
+        c.beginPath(); c.moveTo(roofBack - 4, -bodyH - 1); c.lineTo(roofBack + 4, -bodyH - roofH + 3.5); c.lineTo(halfL - 48, -bodyH - roofH + 3.5); c.lineTo(halfL - 29, -bodyH - 1); c.closePath(); c.fill();
+      }
+
+      if (!v.tint) {
+        const drvX = isTruck ? halfL - 25 : (isVan ? halfL - 48 : 10);
+        const headY = isTruck ? -bodyH - roofH + 12 : (isVan ? -bodyH - roofH + 11 : -bodyH - 9);
+        c.fillStyle = '#1e293b'; c.fillRect(drvX - 4, headY + 3, 8, 7);
+        c.fillStyle = '#f1c6a7'; c.beginPath(); c.arc(drvX, headY, 3.6, 0, Math.PI * 2); c.fill();
+      }
+
+      c.fillStyle = '#090d16'; c.fillRect(halfL - 4.5, -bodyH + 7, 4.5, 9);
+      c.fillStyle = '#ffffff'; c.fillRect(halfL - 1.2, -6.5, 3.2, 5);
+      c.fillStyle = '#f8fafc'; c.fillRect(-16, -bodyH + 6.5, 8, 2.2); c.fillRect(14, -bodyH + 6.5, 8, 2.2);
+      c.fillStyle = '#dc2626'; c.fillRect(-halfL, -bodyH + 4, 5.5, 6);
+      c.fillStyle = (v.engineOn && v.lightsMode > 0) ? '#ffffff' : '#cbd5e1';
+      c.fillRect(halfL - 8, -bodyH + 4, 8, 4.5);
+
+      if (v.stripe) { c.fillStyle = v.stripe; c.fillRect(-halfL + 6, -13.5, len - 12, 4.8); }
+      if (v.isMedical) { c.fillStyle = '#dc2626'; c.fillRect(-halfL + 16, -27, 12, 3.5); c.fillRect(-halfL + 20.2, -31.2, 3.5, 12); }
+
+      if (v.hazardOn && Math.sin(t * 10) > 0) {
+        c.fillStyle = '#f59e0b';
+        c.beginPath(); c.arc(halfL - 3, -bodyH + 10, 3.4, 0, Math.PI * 2); c.arc(-halfL + 2, -bodyH + 10, 3.4, 0, Math.PI * 2); c.fill();
+      }
+
+      drawVehicleDentsAndScratches(c, v, halfL, bodyH);
+
+      c.restore();
+      const wheelR = isTruck ? 16 : (isSuv ? 15 : 13.5);
+      [-halfL + 28, halfL - 28].forEach(wx => {
+        c.fillStyle = '#030508'; c.beginPath(); c.arc(wx, 4, wheelR + 3, Math.PI, 0); c.fill();
+        c.fillStyle = '#11141a'; c.beginPath(); c.arc(wx, 5, wheelR, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#e2e8f0'; c.lineWidth = 2; c.beginPath(); c.arc(wx, 5, wheelR * 0.64, 0, Math.PI * 2); c.stroke();
+      });
+      c.restore();
+
+      c.save(); c.translate(scr.x, scr.y); c.scale(s, s);
+      const topY = -bodyH - roofH - 13 + airOffset;
+      const isPol = !!v.policePlate;
+      c.fillStyle = isPol ? '#1d4ed8' : '#f8fafc'; c.strokeStyle = isPol ? '#ffffff' : '#0f172a'; c.lineWidth = 1;
+      c.beginPath(); c.roundRect(-34, topY - 11, 68, 13, 2.5); c.fill(); c.stroke();
+      c.fillStyle = isPol ? '#ffffff' : '#0f172a'; c.font = '900 8.5px monospace'; c.textAlign = 'center';
+      c.fillText(v.plate || 'В100ОР 25', 0, topY - 2);
+      c.restore();
+    }
+    function drawDetailedPedestrians(c) {
+      const peds = VL.trafficPedestrians || [];
       for (let i = 0; i < peds.length; i++) {
         const ped = peds[i];
         const scr = VL.worldToScreen(ped.x, ped.y, 0);
-        const s = scr.scale * 1.2;
-        const bob = Math.abs(Math.sin(ped.walkCycle || 0)) * 2;
-        const swing = Math.sin(ped.walkCycle || 0) * 4.8;
+        const s = scr.scale * 1.22;
+        const bob = Math.abs(Math.sin(ped.walkCycle || 0)) * 2.1;
+        const swing = Math.sin(ped.walkCycle || 0) * 5;
+        const isFem = !!ped.isFemale;
 
         c.save();
         c.translate(scr.x, scr.y);
         c.scale(s, s);
 
-        // Тень пешехода
         c.fillStyle = 'rgba(0,0,0,0.38)';
-        c.beginPath(); c.ellipse(0, 2, 11, 4.5, 0, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.ellipse(0, 2, 11.5, 4.5, 0, 0, Math.PI * 2); c.fill();
 
-        // Ноги
-        c.fillStyle = ped.pantsColor;
-        c.beginPath();
-        c.roundRect(-6.5, -26 + swing * 0.25, 5.5, 24, 2);
-        c.roundRect(1, -26 - swing * 0.25, 5.5, 24, 2);
-        c.fill();
-
-        // Куртка / Футболка
-        c.fillStyle = ped.topColor;
-        c.beginPath(); c.roundRect(-9.5, -51 - bob, 19, 26, 4); c.fill();
-
-        // Руки
-        c.beginPath();
-        c.roundRect(-13, -49 - bob - swing * 0.2, 3.6, 16, 1.8);
-        c.roundRect(9.4, -49 - bob + swing * 0.2, 3.6, 16, 1.8);
-        c.fill();
-
-        // Голова и причёска
-        c.fillStyle = ped.skinTone;
-        c.beginPath(); c.arc(0, -61 - bob, 7.5, 0, Math.PI * 2); c.fill();
-        c.fillStyle = ped.hairColor;
-        c.beginPath(); c.arc(0, -63 - bob, 7.8, Math.PI, 0); c.fill();
-
-        c.restore();
-      }
-
-      // Машины городского трафика
-      for (let i = 0; i < cars.length; i++) {
-        const tc = cars[i];
-        const scr = VL.worldToScreen(tc.x, tc.y, 0);
-        const s = scr.scale * 1.25;
-        const dir = tc.dir || 1;
-        const isVan = tc.body === 'minibus';
-        const isSuv = tc.body === 'suv';
-        const halfL = isVan ? 84 : (isSuv ? 82 : 76);
-        const bodyH = isVan ? 32 : (isSuv ? 28 : 23);
-        const roofH = isVan ? 16 : (isSuv ? 20 : 16);
-
-        c.save();
-        c.translate(scr.x, scr.y);
-        c.scale(s * dir, s);
-
-        // Тень
-        c.fillStyle = 'rgba(2, 4, 9, 0.72)';
-        c.beginPath(); c.ellipse(0, 6, halfL + 12, 18, 0, 0, Math.PI * 2); c.fill();
-
-        // Кузов
-        c.fillStyle = tc.color;
-        c.strokeStyle = '#090d16'; c.lineWidth = 1.5;
-        c.beginPath();
-        c.moveTo(-halfL, 2); c.lineTo(-halfL + 4, -bodyH);
-        c.lineTo(-halfL + (isVan ? 10 : 34), -bodyH - roofH);
-        c.lineTo(halfL - (isVan ? 38 : 44), -bodyH - roofH);
-        c.lineTo(halfL - 22, -bodyH); c.lineTo(halfL, -bodyH + 3); c.lineTo(halfL, 2);
-        c.closePath(); c.fill(); c.stroke();
-
-        // Стёкла
-        c.fillStyle = 'rgba(15, 23, 42, 0.72)';
-        c.beginPath();
-        c.moveTo(-halfL + (isVan ? 14 : 30), -bodyH - 1);
-        c.lineTo(-halfL + (isVan ? 16 : 38), -bodyH - roofH + 3.5);
-        c.lineTo(halfL - (isVan ? 40 : 46), -bodyH - roofH + 3.5);
-        c.lineTo(halfL - 26, -bodyH - 1);
-        c.closePath(); c.fill();
-
-        // Фары и задние фонари
-        c.fillStyle = '#fef9c3'; c.fillRect(halfL - 6, -bodyH + 5, 6, 4.5);
-        c.fillStyle = '#dc2626'; c.fillRect(-halfL, -bodyH + 4, 5, 5.5);
-
-        // Мигающая аварийка, когда трафик уступает полосу спецтранспорту
-        if (tc.hazardOn && Math.sin(t * 10) > 0) {
-          c.fillStyle = '#f59e0b';
-          c.beginPath(); c.arc(halfL - 3, -bodyH + 10, 3.2, 0, Math.PI * 2); c.arc(-halfL + 2, -bodyH + 10, 3.2, 0, Math.PI * 2); c.fill();
+        if (isFem && ped.skirt) {
+          c.fillStyle = ped.skinTone;
+          c.beginPath();
+          c.roundRect(-6.2, -22 + swing * 0.2, 5.2, 18, 2);
+          c.roundRect(1.0, -22 - swing * 0.2, 5.2, 18, 2);
+          c.fill();
+          c.fillStyle = ped.pants;
+          c.beginPath(); c.roundRect(-8.5, -28, 17, 11, [2, 2, 4, 4]); c.fill();
+        } else {
+          c.fillStyle = ped.pants;
+          c.beginPath();
+          c.roundRect(-7, -26 + swing * 0.25, 6, 23, 2);
+          c.roundRect(1, -26 - swing * 0.25, 6, 23, 2);
+          c.fill();
         }
 
-        // Колёса
-        [-halfL + 26, halfL - 26].forEach(wx => {
-          c.fillStyle = '#0f172a'; c.beginPath(); c.arc(wx, 5, 13, 0, Math.PI * 2); c.fill();
-          c.strokeStyle = '#cbd5e1'; c.lineWidth = 2; c.beginPath(); c.arc(wx, 5, 7.5, 0, Math.PI * 2); c.stroke();
-        });
+        c.fillStyle = isFem ? '#be123c' : '#090d16';
+        c.beginPath();
+        c.roundRect(-7.2, -4 + swing * 0.12, 6.2, 4.5, 1.5);
+        c.roundRect(1, -4 - swing * 0.12, 6.2, 4.5, 1.5);
+        c.fill();
 
-        c.restore();
+        const torsoW = isFem ? 17.5 : 20;
+        c.fillStyle = ped.top;
+        c.beginPath(); c.roundRect(-torsoW * 0.5, -51 - bob, torsoW, 25, 4); c.fill();
 
-        // Госномер трафика
-        c.save(); c.translate(scr.x, scr.y); c.scale(s, s);
-        const topY = -bodyH - roofH - 12;
-        c.fillStyle = '#f8fafc'; c.strokeStyle = '#0f172a'; c.lineWidth = 1;
-        c.beginPath(); c.roundRect(-32, topY - 10, 64, 12, 2); c.fill(); c.stroke();
-        c.fillStyle = '#0f172a'; c.font = '900 8px monospace'; c.textAlign = 'center';
-        c.fillText(tc.plate, 0, topY - 1.5);
-        c.restore();
-      }
+        c.beginPath();
+        c.roundRect(-torsoW * 0.5 - 3.6, -49 - bob - swing * 0.2, 3.6, 16, 1.8);
+        c.roundRect(torsoW * 0.5, -49 - bob + swing * 0.2, 3.6, 16, 1.8);
+        c.fill();
 
-      // Всплывающие смайлики раздражения (😡 / ❓), если сигналить трафику обычным гудком без спецсигналов
-      for (let i = 0; i < bubbles.length; i++) {
-        const b = bubbles[i];
-        if (!b.car) continue;
-        const scr = VL.worldToScreen(b.car.x, b.car.y, 0);
-        const s = scr.scale * 1.25;
-        const floatY = -74 - (1 - b.life / b.maxLife) * 14;
+        if (isFem && ped.bag) {
+          c.strokeStyle = ped.bag; c.lineWidth = 1.2;
+          c.beginPath(); c.moveTo(-6, -50 - bob); c.lineTo(7, -34 - bob); c.stroke();
+          c.fillStyle = ped.bag;
+          c.beginPath(); c.roundRect(5, -35 - bob, 5.5, 4.5, 1.5); c.fill();
+        }
 
-        c.save();
-        c.translate(scr.x, scr.y + floatY * s);
-        c.scale(s, s);
-        c.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        c.strokeStyle = '#ef4444';
-        c.lineWidth = 1.4;
-        c.beginPath(); c.roundRect(-46, -15, 92, 22, 11); c.fill(); c.stroke();
-        c.font = '900 10px sans-serif';
-        c.textAlign = 'center';
-        c.fillStyle = '#ffffff';
-        c.fillText(`${b.emoji} ${b.text}`, 0, -1);
+        const headY = -61 - bob;
+        if (isFem) {
+          c.fillStyle = ped.hair;
+          if (ped.hairStyle === 'long') {
+            c.beginPath(); c.roundRect(-8.5, headY - 4, 17, 17, 5); c.fill();
+          } else if (ped.hairStyle === 'ponytail') {
+            c.beginPath(); c.arc(7.5, headY - 2, 4.5, 0, Math.PI * 2); c.fill();
+          }
+        }
+
+        c.fillStyle = ped.skinTone;
+        c.beginPath(); c.arc(0, headY, 7.6, 0, Math.PI * 2); c.fill();
+
+        c.fillStyle = '#0f172a';
+        c.beginPath(); c.arc(-2.5, headY - 0.5, 1, 0, Math.PI * 2); c.arc(2.5, headY - 0.5, 1, 0, Math.PI * 2); c.fill();
+        if (isFem) {
+          c.fillStyle = '#e11d48';
+          c.beginPath(); c.ellipse(0, headY + 3.2, 1.6, 0.8, 0, 0, Math.PI * 2); c.fill();
+        }
+
+        c.fillStyle = ped.hair;
+        c.beginPath(); c.arc(0, headY - 1.5, 7.9, Math.PI * 0.9, Math.PI * 2.1); c.fill();
+        if (!isFem && ped.cap) {
+          c.fillStyle = ped.cap;
+          c.beginPath(); c.arc(0, headY - 3, 8.1, Math.PI, 0); c.fill();
+          c.fillRect(-8, headY - 3.5, 16, 2);
+        }
+
         c.restore();
       }
     }
 
-    // Регистрация итоговых слоёв (форма 51, трафик и пешеходы 53, ночной свет 58)
     VL.registerLayer('entities', (c) => {
       const list = [];
       if (VL.player && !VL.player.inVehicle) list.push(VL.player);
@@ -613,17 +636,53 @@
         if (npcs[i] && !npcs[i].inVehicle) list.push(npcs[i]);
       }
       list.sort((a, b) => a.y - b.y);
-      for (let i = 0; i < list.length; i++) {
-        drawMonolithicUniformLayer(c, list[i]);
-      }
+      for (let i = 0; i < list.length; i++) drawFullCharacterWithUniform(c, list[i]);
     }, 51);
 
     VL.registerLayer('entities', (c) => {
-      drawTrafficAndPedestrians(c);
-    }, 53);
+      drawDetailedPedestrians(c);
 
-    VL.registerLayer('entities', (c) => {
-      drawNightAdditiveBoost(c);
-    }, 58);
+      const allCars = [...(VL.fractionVehicles || []), ...(VL.trafficVehicles || [])];
+      allCars.sort((a, b) => a.y - b.y);
+      for (let i = 0; i < allCars.length; i++) {
+        drawPhotorealisticCarUnified(c, allCars[i]);
+      }
+
+      const dt = 0.016;
+      for (let i = hoodSmokeParticles.length - 1; i >= 0; i--) {
+        const pt = hoodSmokeParticles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.size += dt * 14;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          hoodSmokeParticles.splice(i, 1);
+          continue;
+        }
+        const scr = VL.worldToScreen(pt.x, pt.y, 0);
+        const ratio = pt.life / pt.maxLife;
+        c.save();
+        c.fillStyle = `rgba(30, 35, 42, ${(ratio * 0.65).toFixed(2)})`;
+        c.beginPath(); c.arc(scr.x, scr.y, pt.size * scr.scale, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+
+      const bubbles = VL.trafficReactionBubbles || [];
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        if (!b.car) continue;
+        const scr = VL.worldToScreen(b.car.x, b.car.y, 0);
+        const s = scr.scale * 1.25;
+        c.save();
+        c.translate(scr.x, scr.y - 74 * s);
+        c.scale(s, s);
+        c.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        c.strokeStyle = '#ef4444'; c.lineWidth = 1.4;
+        c.beginPath(); c.roundRect(-46, -15, 92, 22, 11); c.fill(); c.stroke();
+        c.font = '900 10px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffffff';
+        c.fillText(`${b.emoji} ${b.text}`, 0, -1);
+        c.restore();
+      }
+    }, 55);
   });
 })();
